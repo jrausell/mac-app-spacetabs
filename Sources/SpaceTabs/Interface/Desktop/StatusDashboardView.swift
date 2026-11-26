@@ -2,7 +2,7 @@ import SpaceTabsCore
 import SwiftUI
 
 /// A read-only presentation snapshot; menu rendering never discovers or moves windows.
-struct WorkspaceMenuCard: Identifiable {
+struct WorkspaceMenuCard: Identifiable, Codable, Equatable, Sendable {
     let summary: WorkspaceSummary
     let template: LayoutTemplate
     let ratio: Double
@@ -11,93 +11,115 @@ struct WorkspaceMenuCard: Identifiable {
     var id: UUID { summary.id }
 }
 
+/// Actions and state for the panel footer's More menu.
+struct StatusPanelMoreActions {
+    let paused: Bool
+    let canTogglePause: Bool
+    let canRelease: Bool
+    let togglePause: () -> Void
+    let reapply: () -> Void
+    let release: () -> Void
+    let desktopMenu: () -> Void
+    let quit: () -> Void
+}
+
+/// The status item panel: header, Show Tabs, one card per monitor, and a footer.
 struct StatusDashboardView: View {
     private let localization = AppLocalization.shared
-    let cards: [WorkspaceMenuCard]
+    let monitors: MonitorsSection
     let shortcut: String
     let settings: () -> Void
     let howTo: () -> Void
     let showTabs: () -> Void
-    let show: (UUID) -> Void
-    let restore: (UUID) -> Void
-    let configure: (UUID) -> Void
+    let more: StatusPanelMoreActions
 
     var body: some View {
         let _ = localization.language
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("SpaceTabs").font(.title3.bold())
-                    Text(L10n.tr("Your workspaces at a glance")).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button(action: howTo) { Image(systemName: "questionmark.circle") }
-                    .help(L10n.tr("How To")).accessibilityLabel(L10n.tr("How To"))
-                Button(action: settings) { Image(systemName: "gearshape") }
-                    .help(L10n.tr("Windows and Settings…")).accessibilityLabel(L10n.tr("Windows and Settings…"))
-            }.buttonStyle(.borderless)
-            Button(action: showTabs) {
-                HStack {
-                    Label(L10n.tr("Show Tabs"), systemImage: "rectangle.on.rectangle")
-                    Spacer()
-                    Text(shortcut).foregroundStyle(.secondary)
-                }.frame(maxWidth: .infinity).padding(.vertical, 4)
-            }.buttonStyle(.bordered)
-            HStack {
-                Text(L10n.tr("Workspaces")).font(.headline)
-                Spacer()
-                Text(L10n.tr("One per monitor + desktop")).font(.caption).foregroundStyle(.secondary)
-            }
-            ScrollView {
-                VStack(spacing: 9) {
-                    ForEach(cards) { card in workspace(card) }
-                }
-            }.frame(height: min(CGFloat(cards.count) * 112, 336))
-            Text(L10n.tr("Profiles are saved recipes. Open or create a workspace from the menus below."))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.padding(16).frame(width: 440)
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            showTabsCard
+            Text(L10n.tr("Monitors and Desktops"))
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                .padding(.leading, 4).padding(.top, 2)
+            monitors
+            footer
+        }
+        .padding(12)
+        .frame(width: 360)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func workspace(_ card: WorkspaceMenuCard) -> some View {
-        let summary = card.summary
-        let state =
-            summary.isHere ? L10n.tr("Current desktop") : summary.isOpen ? L10n.tr("Other desktop") : L10n.tr("Closed")
-        return HStack(alignment: .top, spacing: 12) {
-            LayoutTemplatePreview(template: card.template, ratio: card.ratio, rowRatio: card.rowRatio)
-                .frame(width: 74, height: 66).padding(5)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 9))
-            VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text(summary.name).font(.headline).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Circle().fill(summary.isHere ? Color.green : .secondary).frame(width: 6, height: 6)
-                    Text(state).font(.caption2).foregroundStyle(.secondary)
-                }
-                Label(summary.displayName, systemImage: "display").font(.caption).foregroundStyle(.secondary).lineLimit(
-                    1)
-                HStack(spacing: 8) {
-                    Button {
-                        show(summary.id)
-                    } label: {
-                        Label(L10n.tr("Show"), systemImage: "arrow.up.forward.app")
-                    }
-                    .disabled(!summary.isHere)
-                    Button {
-                        restore(summary.id)
-                    } label: {
-                        Label(L10n.tr("Restore"), systemImage: "arrow.clockwise")
-                    }
-                    .disabled(!card.canRestore)
-                    Spacer(minLength: 0)
-                    Button {
-                        configure(summary.id)
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                    }
-                    .help(L10n.tr("Windows and Settings…")).accessibilityLabel(L10n.tr("Windows and Settings…"))
-                }.controlSize(.small).buttonStyle(.bordered)
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "rectangle.split.2x1.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(
+                    LinearGradient(
+                        colors: [Color.accentColor.opacity(0.85), Color.accentColor], startPoint: .top,
+                        endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("SpaceTabs").font(.system(size: 14, weight: .semibold))
+                Text(more.paused ? L10n.tr("Paused") : L10n.tr("Your workspaces at a glance"))
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
             }
-        }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(summary.isHere ? 0.06 : 0.025), in: RoundedRectangle(cornerRadius: 10))
+            Spacer()
+            iconButton("questionmark.circle", L10n.tr("How To"), howTo)
+            iconButton("gearshape", L10n.tr("Windows and Settings…"), settings)
+        }
+        .padding(.horizontal, 4).padding(.top, 2)
+    }
+
+    private func iconButton(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 14)).frame(width: 26, height: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless).foregroundStyle(.secondary).help(label).accessibilityLabel(label)
+    }
+
+    private var showTabsCard: some View {
+        Button(action: showTabs) {
+            HStack(spacing: 10) {
+                Image(systemName: "rectangle.on.rectangle").font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color.accentColor).frame(width: 30)
+                Text(L10n.tr("Show Tabs")).font(.system(size: 13, weight: .medium))
+                Spacer()
+                Text(shortcut)
+                    .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.07)))
+        .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+    }
+
+    private var footer: some View {
+        HStack {
+            Menu {
+                Button(
+                    more.paused ? L10n.tr("Resume on This Desktop") : L10n.tr("Pause and Restore Windows"),
+                    action: more.togglePause
+                ).disabled(!more.canTogglePause)
+                Button(L10n.tr("Reapply Layout"), action: more.reapply)
+                Button(L10n.tr("Release All Windows"), action: more.release).disabled(!more.canRelease)
+                Divider()
+                Button(L10n.tr("Manage Desktop Menu…"), action: more.desktopMenu)
+            } label: {
+                Text(L10n.tr("More Actions"))
+            }
+            .menuStyle(.borderlessButton).fixedSize()
+            Spacer()
+            Button(L10n.tr("Quit SpaceTabs"), action: more.quit).buttonStyle(.borderless)
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 6).padding(.top, 2)
     }
 }

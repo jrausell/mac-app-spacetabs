@@ -11,6 +11,7 @@ final class AppModel {
     var remoteSettingsConnected = false
     var settingsShowsApplications = true
     var howToRequest = 0
+    var workspacesRequest = 0
     var preferences = UserPreferences() {
         didSet {
             if oldValue.language != preferences.language { L10n.configure(preferences.language) }
@@ -55,6 +56,8 @@ final class AppModel {
     var desktopMenuCloudManaged: Bool?
     var workspaceDesktopAvailable = true
     var workspaceSummaries: [WorkspaceSummary] = []
+    /// Monitors, desktops and their workspaces, kept current by the manager for Settings.
+    var desktopOverview = DesktopOverview()
     @ObservationIgnored var loadWorkspaceLayout: (() throws -> PersistedLayout?)?
     @ObservationIgnored var saveWorkspaceLayout: ((PersistedLayout, Set<UUID>) throws -> Void)?
     @ObservationIgnored var preferencesCommitted: ((UserPreferences) -> Void)?

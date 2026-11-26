@@ -81,7 +81,7 @@ struct ProfilesSettingsView: View {
                                 ))
                         }
                         Spacer()
-                        Button(model.workspaceID == nil ? L10n.tr("Apply") : L10n.tr("Open profile here")) {
+                        Button(model.workspaceID == nil ? L10n.tr("Apply") : L10n.tr("Use in This Workspace")) {
                             model.applyProfile(profile.id)
                         }
                         .disabled(model.busy || model.terminating || model.configurationBlocked)

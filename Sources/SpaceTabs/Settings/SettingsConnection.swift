@@ -39,7 +39,8 @@ import SpaceTabsCore
         if let helper, !helper.isTerminated {
             NSApp.yieldActivation(to: helper)
             connection?.send(SettingsPacket(kind: .show))
-            if connection != nil { return }
+            // Yielding does nothing while the manager is inactive, which is normal after a status-menu
+            // click. Opening the running helper through Launch Services brings it to the front.
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
             NSWorkspace.shared.openApplication(at: helperURL, configuration: configuration) { _, _ in }
@@ -186,8 +187,7 @@ import SpaceTabsCore
         case .renameWorkspace(let id, _):
             guard id == model.workspaceID else { return }
             model.workspaceCommand?(command)
-        case .selectWorkspace, .newWorkspace, .openWorkspaceHere, .closeWorkspace, .restoreWorkspace,
-            .showWorkspace:
+        case .selectWorkspace, .desktop, .refreshDesktops, .closeWorkspace, .restoreWorkspace, .showWorkspace:
             model.workspaceCommand?(command)
         case .bindProfile(let id, let enabled): model.bindProfile(id, enabled: enabled)
         case .zoom: model.toggleZoom()

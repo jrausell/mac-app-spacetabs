@@ -1,7 +1,7 @@
 import Foundation
 
 /// A workspace owns its saved slots independently of reusable profile templates.
-/// Native desktop membership is deliberately session-only: macOS exposes no stable public Space ID.
+/// Live desktop membership is session-only; `desktopID` records the user's explicit desktop choice.
 public struct WorkspaceRecord: Codable, Equatable, Sendable, Identifiable {
     public var id: UUID
     public var name: String
@@ -9,6 +9,8 @@ public struct WorkspaceRecord: Codable, Equatable, Sendable, Identifiable {
     public var displayID: String
     public var layout: PersistedLayout
     public var zoneNames: [Zone: String]
+    /// The macOS desktop chosen by the user in the monitors panel, if any.
+    public var desktopID: String?
 
     public init(
         id: UUID = UUID(), name: String, profileID: UUID? = nil, displayID: String,
@@ -30,13 +32,15 @@ public struct WorkspaceDocument: Codable, Equatable, Sendable {
 
     public func validate() throws {
         guard version == 1, records.count <= 16, Set(records.map(\.id)).count == records.count,
-            Set(records.compactMap(\.profileID)).count == records.compactMap(\.profileID).count
+            Set(records.compactMap(\.profileID)).count == records.compactMap(\.profileID).count,
+            Set(records.compactMap(\.desktopID)).count == records.compactMap(\.desktopID).count
         else {
             throw ConfigurationError(L10n.tr("Invalid workspace registry."))
         }
         for record in records {
             guard !record.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                 record.name.count <= PreferenceLimits.profileNameCharacters, record.displayID.count <= 256,
+                (record.desktopID?.count ?? 0) <= 256,
                 record.zoneNames.values.allSatisfy({ $0.count <= PreferenceLimits.zoneNameCharacters })
             else {
                 throw ConfigurationError(L10n.tr("Invalid workspace metadata."))

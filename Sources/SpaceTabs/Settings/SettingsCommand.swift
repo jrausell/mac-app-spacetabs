@@ -23,8 +23,9 @@ enum SettingsCommand: Codable {
     case openHowTo
     case selectWorkspace(UUID)
     case renameWorkspace(UUID, String)
-    case newWorkspace(String)
-    case openWorkspaceHere(UUID, String)
+    /// A monitors panel action for a display and, when it applies, one of its desktops.
+    case desktop(DesktopAction, String, String?)
+    case refreshDesktops
     case closeWorkspace(UUID)
     case restoreWorkspace(UUID)
     case showWorkspace(UUID)

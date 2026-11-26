@@ -44,6 +44,8 @@ final class ModifierShortcutMonitor {
     private func handle(_ event: NSEvent) {
         if event.type == .keyDown { heldKeys.insert(event.keyCode) }
         if event.type == .keyUp { heldKeys.remove(event.keyCode) }
+        // A key-up can be missed (for example after a Command shortcut), which would block every later tap.
+        heldKeys = heldKeys.filter { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) }
         handleFlags(
             event.modifierFlags,
             interrupted: event.type != .flagsChanged || !heldKeys.isEmpty || NSEvent.pressedMouseButtons != 0)

@@ -13,6 +13,8 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
     let displayName: String
     let isOpen: Bool
     let isHere: Bool
+    let desktopID: String?
+    let profileID: UUID?
 }
 
 /// Owns all workspace models; only the discovery owner enumerates external windows.
@@ -43,6 +45,8 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
     var configureModel: (AppModel) -> Void = { _ in }
     var selected: AppModel { selectedID.flatMap { runtimes[$0]?.model } ?? discovery }
     var models: [AppModel] { runtimes.values.map(\.model) }
+    /// Workspace models plus discovery, which Settings shows when no workspace is selected.
+    var allModels: [AppModel] { models.contains { $0 === discovery } ? models : models + [discovery] }
 
     init(discovery: AppModel, store: WorkspaceStore = .standard) {
         self.discovery = discovery
@@ -62,11 +66,20 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
                 for record in saved.records { _ = makeRuntime(record) }
                 if let first = saved.records.first { select(first.id) }
             } else {
-                let record = WorkspaceRecord(
+                var record = WorkspaceRecord(
                     name: L10n.tr("Main workspace"),
                     displayID: discovery.screen.map(AppModel.stableDisplayID) ?? "",
                     layout: discovery.sessionManifest(tabs: discovery.tabs, originals: discovery.originals),
                     zoneNames: discovery.preferences.zoneNames)
+                // With a single desktop on this display there is nothing to guess; otherwise the
+                // monitors panel asks which desktop it is on.
+                if let desktops = NativeDesktopCatalog.load().flatMap({
+                    NativeDesktopCatalog.desktops(
+                        in: $0, displayID: record.displayID,
+                        isMain: NSScreen.screens.first.map(AppModel.stableDisplayID) == record.displayID)
+                }), desktops.count == 1 {
+                    record.desktopID = desktops[0]
+                }
                 try commit(WorkspaceDocument(records: [record]))
                 let runtime = makeRuntime(record, using: discovery)
                 if let screen = discovery.screen { attach(runtime, to: screen) }
@@ -78,6 +91,8 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             discovery.workspaceDesktopAvailable = false
             discovery.message = L10n.tr("Could not open workspaces: \(error.localizedDescription)")
         }
+        // Desktop actions from Settings must work even when no workspace exists yet.
+        if discovery.workspaceCommand == nil { discovery.workspaceCommand = { [weak self] in self?.handle($0) } }
         discovery.discoveryBundles = { [weak self] in
             Set(
                 self?.models.flatMap {
@@ -148,7 +163,8 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             if discovery !== model, !models.contains(where: { $0 === discovery }) { discovery.preferences = value }
             model.saveLayout()
         }
-        model.profileOpening = { [weak self, weak model] id in self?.openProfile(id, screen: model?.screen) }
+        // A profile is used inside a workspace: choosing one changes this workspace's profile.
+        model.profileOpening = { [weak self] id in self?.changeProfile(record.id, to: id) }
         model.profileSaved = { [weak self] id in self?.bindSavedProfile(id, workspace: record.id) }
         model.workspaceCommand = { [weak self] command in self?.handle(command) }
         model.windowIsEligible = { [weak self] window in self?.eligible(window, for: record.id) ?? false }
@@ -227,8 +243,9 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         updateSummaries()
     }
 
-    func newWorkspace(on screen: NSScreen) {
-        guard !blocked, !changing else { return }
+    /// Every workspace is created on an empty desktop with a profile; nil is the Default profile.
+    func newWorkspace(on screen: NSScreen, desktop: String) {
+        guard !blocked, !changing, desktopIsFree(desktop) else { return }
         do {
             let name = L10n.tr("Workspace \(document.records.count + 1)")
             let record = WorkspaceRecord(name: name, displayID: AppModel.stableDisplayID(screen))
@@ -236,16 +253,16 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             next.records.append(record)
             try commit(next)
             _ = makeRuntime(record)
-            open(record.id, on: screen)
+            open(record.id, on: screen, desktop: desktop)
         } catch { selected.message = error.localizedDescription }
     }
 
-    func openProfile(_ id: UUID, screen: NSScreen?) {
-        guard let profile = selected.preferences.profiles.first(where: { $0.id == id }),
-            let screen = screen ?? NSScreen.screens.first, !blocked, !changing
+    func openProfile(_ id: UUID, screen: NSScreen, desktop: String) {
+        guard let profile = selected.preferences.profiles.first(where: { $0.id == id }), !blocked, !changing,
+            desktopIsFree(desktop)
         else { return }
         if let record = document.records.first(where: { $0.profileID == id }) {
-            open(record.id, on: screen)
+            selected.message = L10n.tr("“\(profile.name)” is already used by “\(record.name)”.")
             return
         }
         do {
@@ -259,11 +276,13 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             next.records.append(record)
             try commit(next)
             _ = makeRuntime(record)
-            open(record.id, on: screen)
+            open(record.id, on: screen, desktop: desktop)
         } catch { selected.message = error.localizedDescription }
     }
 
-    func open(_ id: UUID, on screen: NSScreen) {
+    /// Opens a workspace on the desktop being viewed, which the caller has confirmed is `desktop`.
+    /// The link and the new display are recorded in the same durable write.
+    func open(_ id: UUID, on screen: NSScreen, desktop: String) {
         guard !changing, !blocked, let runtime = runtimes[id] else { return }
         if runtime.anchor != nil {
             select(id)
@@ -289,6 +308,12 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
                 guard let index = next.records.firstIndex(where: { $0.id == id }) else { return }
                 next.records[index].displayID = AppModel.stableDisplayID(screen)
                 next.records[index].layout.screenID = AppModel.screenID(screen)
+                guard let linked = Self.linking(next, id, desktop: desktop, display: AppModel.stableDisplayID(screen))
+                else {
+                    selected.message = L10n.tr("This desktop already has a workspace.")
+                    return
+                }
+                next = linked
                 try commit(next)
                 runtime.model.loadConfiguration()
                 attach(runtime, to: screen)
@@ -387,6 +412,145 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         return true
     }
 
+    /// A desktop has at most one workspace. Linking never takes a desktop from another workspace,
+    /// so no workspace is left without one; nil means the desktop is taken.
+    static func linking(_ document: WorkspaceDocument, _ id: UUID, desktop: String, display: String)
+        -> WorkspaceDocument?
+    {
+        guard !document.records.contains(where: { $0.desktopID == desktop && $0.id != id }),
+            let index = document.records.firstIndex(where: { $0.id == id })
+        else { return nil }
+        var next = document
+        next.records[index].desktopID = desktop
+        next.records[index].displayID = display
+        return next
+    }
+
+    private func desktopIsFree(_ desktop: String) -> Bool {
+        guard document.records.contains(where: { $0.desktopID == desktop }) else { return true }
+        selected.message = L10n.tr("This desktop already has a workspace.")
+        return false
+    }
+
+    /// Records which desktop a workspace is on: an open one the user located, or a closed one being moved.
+    func link(_ id: UUID, display: String, desktop: String) {
+        guard !blocked else { return }
+        guard let next = Self.linking(document, id, desktop: desktop, display: display) else {
+            selected.message = L10n.tr("This desktop already has a workspace.")
+            return
+        }
+        do {
+            try commit(next)
+            updateSummaries()
+        } catch { selected.message = error.localizedDescription }
+    }
+
+    /// Closes the workspace if needed, then deletes it. Its profile stays available.
+    func delete(_ id: UUID) {
+        guard !changing, !blocked else { return }
+        changing = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { changing = false }
+            guard await closeRuntime(id) else { return }
+            var next = document
+            next.records.removeAll { $0.id == id }
+            do { try commit(next) } catch {
+                selected.message = error.localizedDescription
+                return
+            }
+            if let runtime = runtimes.removeValue(forKey: id) {
+                runtime.panels.stop()
+                if runtime.model === discovery {
+                    // Discovery keeps running for the other workspaces but no longer saves this one.
+                    discovery.workspaceID = nil
+                    discovery.workspaceName = ""
+                    discovery.saveWorkspaceLayout = { _, _ in }
+                    discovery.profileOpening = nil
+                    discovery.profileSaved = nil
+                    discovery.workspaceCommand = { [weak self] in self?.handle($0) }
+                }
+            }
+            if selectedID == id {
+                selectedID = nil
+                if let first = document.records.first {
+                    select(first.id)
+                } else {
+                    selectionChanged(discovery)
+                }
+            }
+            updateSummaries()
+        }
+    }
+
+    /// Uses another profile in an open workspace on the current desktop. Nil returns it to Default.
+    func changeProfile(_ id: UUID, to profileID: UUID?) {
+        guard !blocked, let index = document.records.firstIndex(where: { $0.id == id }),
+            let model = runtimes[id]?.model
+        else { return }
+        guard model.workspaceDesktopAvailable else {
+            selected.message = L10n.tr("Switch to this workspace’s desktop before arranging its windows.")
+            return
+        }
+        let profile = profileID.flatMap { id in model.preferences.profiles.first { $0.id == id } }
+        if let profile {
+            if let other = document.records.first(where: { $0.profileID == profile.id && $0.id != id }) {
+                model.message = L10n.tr("“\(profile.name)” is already used by “\(other.name)”.")
+                return
+            }
+            guard model.canApplyProfile else {
+                model.message = L10n.tr("Wait for the current operation to finish.")
+                return
+            }
+        }
+        do {
+            var next = document
+            next.records[index].profileID = profile?.id
+            if let profile { next.records[index].name = profile.name }
+            try commit(next)
+            model.workspaceName = next.records[index].name
+            updateSummaries()
+            if let profile { model.applyProfile(profile.id, inPlace: true) }
+        } catch { selected.message = error.localizedDescription }
+    }
+
+    /// Runs a monitors panel action for a desktop on a connected display.
+    func perform(_ action: DesktopAction, display: String, desktop: String?) {
+        if case .delete(let id) = action {
+            delete(id)
+            return
+        }
+        guard let screen = NSScreen.screens.first(where: { AppModel.stableDisplayID($0) == display }) else { return }
+        switch action {
+        case .create(let profile):
+            guard let desktop else { return }
+            if let profile {
+                openProfile(profile, screen: screen, desktop: desktop)
+            } else {
+                newWorkspace(on: screen, desktop: desktop)
+            }
+        case .link(let id): if let desktop { link(id, display: display, desktop: desktop) }
+        case .open(let id): if let desktop { open(id, on: screen, desktop: desktop) }
+        case .show(let id): handle(.showWorkspace(id))
+        case .restore(let id): restore(id)
+        case .changeProfile(let id, let profile): changeProfile(id, to: profile)
+        case .delete: break
+        }
+    }
+
+    /// Drops links to desktops that no longer exist on a display the catalog describes.
+    func pruneDesktopLinks(known: [String: Set<String>]) {
+        var next = document
+        for index in next.records.indices {
+            guard let desktop = next.records[index].desktopID,
+                let valid = known[next.records[index].displayID], !valid.contains(desktop)
+            else { continue }
+            next.records[index].desktopID = nil
+        }
+        guard next != document else { return }
+        do { try commit(next) } catch { DiagnosticLog.shared.failure(error, operation: #function) }
+    }
+
     func desktopChanged() {
         contextRevision += 1
         transitionTask?.cancel()
@@ -447,10 +611,11 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
                 displayName: NSScreen.screens.first { AppModel.stableDisplayID($0) == record.displayID }?.localizedName
                     ?? L10n.tr("Disconnected"),
                 isOpen: runtimes[record.id]?.anchor != nil,
-                isHere: runtimes[record.id]?.model.workspaceDesktopAvailable == true)
+                isHere: runtimes[record.id]?.model.workspaceDesktopAvailable == true,
+                desktopID: record.desktopID, profileID: record.profileID)
         }
         var changed = false
-        for model in models where model.workspaceSummaries != summaries {
+        for model in allModels where model.workspaceSummaries != summaries {
             model.workspaceSummaries = summaries
             changed = true
         }
@@ -536,6 +701,9 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
 
     func workspaceHere(on screen: NSScreen) -> UUID? { occupant(on: screen) }
 
+    /// True when the workspace is open and its desktop anchor proves that desktop is not shown.
+    func isAway(_ id: UUID) -> Bool { runtimes[id]?.anchor.map { !$0.isOnActiveSpace } ?? false }
+
     func modelAtPointer() -> AppModel? {
         let point = NSEvent.mouseLocation
         return models.first { $0.workspaceDesktopAvailable && $0.screen?.frame.contains(point) == true }
@@ -545,14 +713,8 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         switch command {
         case .selectWorkspace(let id): select(id)
         case .renameWorkspace(let id, let name): rename(id, name: name)
-        case .newWorkspace(let screenID):
-            if let screen = NSScreen.screens.first(where: { AppModel.screenID($0) == screenID }) {
-                newWorkspace(on: screen)
-            }
-        case .openWorkspaceHere(let id, let screenID):
-            if let screen = NSScreen.screens.first(where: { AppModel.screenID($0) == screenID }) {
-                open(id, on: screen)
-            }
+        case .desktop(let action, let display, let desktop): perform(action, display: display, desktop: desktop)
+        case .refreshDesktops: registryChanged()
         case .closeWorkspace(let id): close(id)
         case .restoreWorkspace(let id): restore(id)
         case .showWorkspace(let id):

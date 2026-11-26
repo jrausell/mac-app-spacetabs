@@ -3,6 +3,7 @@ import SpaceTabsCore
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
+    case workspaces = "Monitors and Desktops"
     case howTo = "How To"
     case general = "General"
     case apps = "Apps"
@@ -15,6 +16,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var title: String { L10n.text(rawValue) }
     var icon: String {
         switch self {
+        case .workspaces: "display.2"
         case .howTo: "map"
         case .general: "slider.horizontal.3"
         case .apps: "app.badge"
@@ -27,6 +29,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
     var subtitle: String {
         switch self {
+        case .workspaces: L10n.tr("Each desktop can have one workspace, and each workspace uses a profile.")
         case .howTo: L10n.tr("Visual examples for monitors, desktops, workspaces, and profiles.")
         case .general: L10n.tr("Essential preferences for your desktop.")
         case .apps: L10n.tr("Choose which apps belong in each zone.")
@@ -42,8 +45,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 struct ControlView: View {
     private let localization = AppLocalization.shared
     @Bindable var model: AppModel
-    @State private var section: SettingsSection = .apps
+    @State private var section: SettingsSection = .workspaces
     @State private var handledGuideRequests: [UUID?: Int] = [:]
+    @State private var handledWorkspacesRequests: [UUID?: Int] = [:]
     private var status: String {
         model.demo
             ? L10n.tr("Demo")
@@ -99,8 +103,8 @@ struct ControlView: View {
             }.frame(width: 190).background(.regularMaterial)
             Divider()
             VStack(spacing: 0) {
-                if model.workspaceID != nil {
-                    WorkspaceSettingsBar(model: model)
+                if model.workspaceID != nil, section != .workspaces {
+                    WorkspaceSettingsBar(model: model) { section = .workspaces }
                     Divider()
                 }
                 VStack(alignment: .leading, spacing: 5) {
@@ -122,6 +126,7 @@ struct ControlView: View {
                 }
                 Group {
                     switch section {
+                    case .workspaces: WorkspacesSettingsView(model: model)
                     case .howTo: HowToSettingsView()
                     case .general: GeneralSettingsView(model: model)
                     case .apps: AppsSettingsView(model: model, showDebug: { section = .debug })
@@ -157,11 +162,17 @@ struct ControlView: View {
             }
             .onAppear { showRequestedGuide() }
             .onChange(of: model.howToRequest) { showRequestedGuide() }
+            .onChange(of: model.workspacesRequest) { showRequestedWorkspaces() }
             .onChange(of: model.workspaceID) { showRequestedGuide() }
             .onChange(of: model.assignmentRequest) {
                 section = .apps
                 model.settingsShowsApplications = true
             }
+    }
+    private func showRequestedWorkspaces() {
+        guard model.workspacesRequest > handledWorkspacesRequests[model.workspaceID, default: 0] else { return }
+        handledWorkspacesRequests[model.workspaceID] = model.workspacesRequest
+        section = .workspaces
     }
     private func showRequestedGuide() {
         // Returning to a workspace must not replay its previous help request.

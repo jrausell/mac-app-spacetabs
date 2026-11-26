@@ -49,7 +49,7 @@ Rename a workspace with the pencil beside the Settings workspace selector; renam
 
 For illustrated examples of profiles, workspaces, monitors, and macOS desktops, open **Settings → How To** or the question-mark button in the SpaceTabs menu. The menu shows layout thumbnails and per-workspace Show/Restore buttons. See the [visual guide](docs/HOW_TO.md).
 
-The bundled **SpaceTabs Desktop Menu** extension is experimental. **Its menu is not appearing on the maintainer’s iCloud-synced Desktop:** macOS can suppress Finder Sync menus in file-provider locations. Settings reports the iCloud limitation; use **SpaceTabs → Workspaces** for Open here, Show, and Restore. See [Desktop menu](docs/DESKTOP_MENU.md) for evidence, activation, and remaining tests.
+The bundled **SpaceTabs Desktop Menu** extension is experimental. **Its menu is not appearing on the maintainer’s iCloud-synced Desktop:** macOS can suppress Finder Sync menus in file-provider locations. Settings reports the iCloud limitation; use the menu bar panel or **Settings → Monitors and Desktops** to open, show, and restore workspaces. See [Desktop menu](docs/DESKTOP_MENU.md) for evidence, activation, and remaining tests.
 
 ## Tab Spaces
 
@@ -86,7 +86,7 @@ Choose from three layout templates:
 | Languages | Follow your Mac automatically, or choose English or Español in Settings. |
 | Everyday options | Name zones, start at login, and inspect persistent problem logs when an app behaves differently. |
 
-Assigning a closed app saves a rule without launching it. Compatible windows can join the assigned zone when you open that app. Create independent setups from **SpaceTabs → Workspaces → New workspace on [display]…**. Open saved profiles in their own workspace from Profiles. After restarting SpaceTabs, choose **Open here** on each intended native desktop. See [Profiles and monitors](docs/MONITORS.md) for the save-and-switch flow.
+Assigning a closed app saves a rule without launching it. Compatible windows can join the assigned zone when you open that app. Create a workspace on a desktop from the menu bar panel or **Settings → Monitors and Desktops**: each desktop of each monitor can have one workspace, and each workspace uses a profile. Choosing a profile in Profiles changes the profile of the workspace you are editing. After restarting SpaceTabs, choose **Open** on each workspace's desktop. See [Profiles and monitors](docs/MONITORS.md) for the save-and-switch flow.
 
 ## Get started
 
@@ -123,7 +123,7 @@ Scripts/build.sh release
 4. Tap **Control + Option + Command** together, then release all three to show the tab bars and switch tabs.
 5. Save your setup in **Profiles**. Use **Release** when you want a window back outside the layout.
 
-For an external screen, see [Profiles and monitors](docs/MONITORS.md). Use the Workspaces menu to create a separate workspace on each monitor and desktop. Desktop associations require explicit **Open here** after restarting SpaceTabs.
+For an external screen, see [Profiles and monitors](docs/MONITORS.md). Use **Monitors and Desktops** to create a separate workspace on each monitor and desktop. After restarting SpaceTabs, open each workspace on its desktop.
 
 ## Default controls
 

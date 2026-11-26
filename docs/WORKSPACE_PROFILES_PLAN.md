@@ -4,6 +4,8 @@ Status: Community work in progress, requested on 2026-11-03. The contracts below
 
 Implementation progress (2026-11-05): the two-monitor desktop anchor probe passed. Unavailable assignments and manual pending-app recovery are implemented. The source now adds a workspace registry, separate models and controls, shared AX/catalog services, ownership reservations, workspace-scoped Settings commands, and explicit opening per monitor/current native desktop. The legacy session is copied into a versioned `workspaces.json` manifest. Later restarts require explicit desktop rebinding. Automated isolation/migration/ownership tests pass; concurrent-monitor and real native-desktop acceptance of the integrated app remain pending. Portrait layouts, zone closure, document-specific recreation, and automatic persistent desktop association remain unfinished.
 
+The agreed next model for monitors, desktops, workspaces, and profiles is in [Workspace model](WORKSPACE_MODEL.md).
+
 The historical evidence below describes the baseline that motivated this work. See [Architecture](ARCHITECTURE.md) and [Workspaces and monitors](MONITORS.md) for current behavior.
 
 ## Intended experience

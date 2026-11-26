@@ -5,7 +5,6 @@ import SwiftUI
 
 private final class SavedProfilesMenu: NSMenu {}
 private final class WorkspacesMenu: NSMenu {}
-private final class StatusDashboardMenu: NSMenu {}
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -13,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let discoveryModel = AppModel()
     private lazy var workspaces = WorkspaceCoordinator(discovery: discoveryModel)
     private var model: AppModel { workspaces.selected }
+    private lazy var monitorsPanel = MonitorsPanelController(workspaces: workspaces)
     private let responsiveness = ResponsivenessMonitor()
     private let windowDrag = WindowDragController()
     private let rightDrag = RightButtonDragController()
@@ -24,8 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var spaceObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
     private var workspaceObservers: [NSObjectProtocol] = []
-    private var pauseItem: NSMenuItem?
-    private var releaseItem: NSMenuItem?
+    private let statusPanel = StatusPanelController()
     private var terminationPending = false
     private var activationPolicy = WorkspaceActivationPolicy()
     private var screenTopology: [String: CGRect] = [:]
@@ -105,7 +104,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         rightDrag.modelAtPoint = windowDrag.modelAtPoint
         workspaces.registryChanged = { [weak self] in
-            guard let self, self.desktopMenuReady else { return }
+            guard let self else { return }
+            self.refreshDesktopOverview()
+            guard self.desktopMenuReady else { return }
             self.desktopMenuBridge.refresh()
         }
         workspaces.start()
@@ -117,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item?.button?.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: "SpaceTabs")
         item?.button?.toolTip = "SpaceTabs"
-        installStatusMenu()
+        installStatusItem()
         installMainMenu()
         observeLanguage()
         shortcuts.handler = { [weak self] action in
@@ -243,44 +244,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for url in urls { receiveDesktopURL(url) }
     }
 
-    private func installStatusMenu() {
-        let menu = StatusDashboardMenu()
-        menu.delegate = self
-        menu.autoenablesItems = false
-        let dashboard = NSMenuItem()
-        dashboard.tag = 100
-        menu.addItem(dashboard)
-        menu.addItem(.separator())
-        menu.addItem(makeWorkspacesMenu())
-        menu.addItem(makeProfilesMenu())
-        let advancedItem = NSMenuItem(title: L10n.tr("More Actions"), action: nil, keyEquivalent: "")
-        let advanced = NSMenu()
-        advanced.autoenablesItems = false
-        advanced.delegate = self
-        advancedItem.submenu = advanced
-        menu.addItem(advancedItem)
-        let settings = advanced.addItem(
-            withTitle: L10n.tr("Windows and Settings…"), action: #selector(showSettings), keyEquivalent: ",")
-        settings.target = self
-        let showTabs = advanced.addItem(
-            withTitle: L10n.tr("Show Tabs · ⌃⌥T"), action: #selector(revealTabs), keyEquivalent: "")
-        showTabs.target = self
-        let desktopMenu = advanced.addItem(
-            withTitle: L10n.tr("Manage Desktop Menu…"), action: #selector(enableDesktopMenu), keyEquivalent: "")
-        desktopMenu.target = self
-        pauseItem = advanced.addItem(
-            withTitle: L10n.tr("Pause and Restore Windows"), action: #selector(togglePause), keyEquivalent: "")
-        pauseItem?.target = self
-        let reapply = advanced.addItem(
-            withTitle: L10n.tr("Reapply Layout"), action: #selector(reapplyLayout), keyEquivalent: "")
-        reapply.target = self
-        releaseItem = advanced.addItem(
-            withTitle: L10n.tr("Release All Windows"), action: #selector(releaseAll), keyEquivalent: "")
-        releaseItem?.target = self
-        menu.addItem(.separator())
-        let quit = menu.addItem(withTitle: L10n.tr("Quit SpaceTabs"), action: #selector(quitApp), keyEquivalent: "q")
-        quit.target = self
-        item?.menu = menu
+    private func installStatusItem() {
+        item?.button?.target = self
+        item?.button?.action = #selector(toggleStatusPanel)
+        item?.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
+
+    @objc private func toggleStatusPanel() {
+        if statusPanel.isVisible {
+            statusPanel.close()
+            return
+        }
+        guard let button = item?.button else { return }
+        statusPanel.show(statusPanelView(), below: button)
     }
 
     private func observeLanguage() {
@@ -291,7 +267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 Task { @MainActor in
                     guard let self else { return }
                     self.installMainMenu()
-                    self.installStatusMenu()
+                    self.statusPanel.close()
                     self.model.layoutChanged()
                 }
             })
@@ -393,9 +369,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
+    /// A profile is used inside a workspace: this changes the profile of the workspace under the pointer.
     @objc private func applySavedProfile(_ sender: NSMenuItem) {
         guard let value = sender.representedObject as? String, let id = UUID(uuidString: value) else { return }
-        workspaces.openProfile(id, screen: workspaces.modelAtPointer()?.screen ?? model.screen)
+        guard let target = workspaces.modelAtPointer()?.workspaceID else {
+            model.message = L10n.tr("Open a workspace on this desktop first.")
+            showWorkspacesSettings()
+            return
+        }
+        workspaces.changeProfile(target, to: id)
+    }
+
+    @objc private func showWorkspacesSettings() {
+        model.workspacesRequest += 1
+        showSettings()
     }
 
     @objc private func selectWorkspaceSettings(_ sender: NSMenuItem) {
@@ -445,9 +432,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         else { return }
         workspaces.updateContexts()
         switch request.action {
-        case .newWorkspace: workspaces.newWorkspace(on: screen)
-        case .openWorkspace(let id): workspaces.open(id, on: screen)
-        case .openProfile(let id): workspaces.openProfile(id, screen: screen)
+        case .newWorkspace, .openWorkspace, .openProfile:
+            // A workspace always belongs to a desktop; without proof of which one is shown, ask in Settings.
+            guard let desktop = monitorsPanel.currentDesktop(on: screen) else {
+                showWorkspacesSettings()
+                return
+            }
+            switch request.action {
+            case .newWorkspace: workspaces.newWorkspace(on: screen, desktop: desktop)
+            case .openWorkspace(let id):
+                let linked = workspaces.document.records.first { $0.id == id }?.desktopID
+                guard linked == nil || linked == desktop else {
+                    model.message = L10n.tr("This workspace belongs to another desktop.")
+                    showWorkspacesSettings()
+                    return
+                }
+                workspaces.open(id, on: screen, desktop: desktop)
+            case .openProfile(let id): workspaces.openProfile(id, screen: screen, desktop: desktop)
+            default: break
+            }
         case .show, .restore, .showTabs:
             guard let id = workspaces.workspaceHere(on: screen), let runtime = workspaces.runtimes[id],
                 runtime.model.workspaceDesktopAvailable
@@ -509,23 +512,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         workspaces.restore(id)
     }
 
-    private func updateDashboard(_ menu: NSMenu) {
+    /// Settings shows the same overview as the status panel; every model carries it.
+    private func refreshDesktopOverview() {
+        let overview = monitorsPanel.overview()
+        for model in workspaces.allModels where model.desktopOverview != overview { model.desktopOverview = overview }
+    }
+
+    private func statusPanelView() -> StatusDashboardView {
         workspaces.updateContexts()
-        let cards = model.workspaceSummaries.compactMap { summary -> WorkspaceMenuCard? in
-            guard let runtime = workspaces.runtimes[summary.id] else { return nil }
-            let model = runtime.model
-            return WorkspaceMenuCard(
-                summary: summary, template: model.layoutTemplate, ratio: model.ratio, rowRatio: model.rowRatio,
-                canRestore: summary.isHere && model.trusted && !model.managementSuspended
-                    && !model.busy && !model.scanning && !model.terminating)
-        }
-        let finish: (@escaping @MainActor @Sendable () -> Void) -> Void = { [weak menu] action in
-            menu?.cancelTracking()
-            // Leave AppKit's tracking stack before showing Settings or changing windows.
+        let finish: (@escaping @MainActor @Sendable () -> Void) -> Void = { [weak self] action in
+            self?.statusPanel.close()
             DispatchQueue.main.async(execute: action)
         }
-        let dashboard = StatusDashboardView(
-            cards: cards,
+        let monitors = MonitorsSection(
+            overview: monitorsPanel.overview(),
+            profiles: model.preferences.profiles.map { ProfileChoice(id: $0.id, name: $0.name) }
+        ) { [weak self] action, display, desktop in
+            finish { self?.workspaces.perform(action, display: display, desktop: desktop) }
+        }
+        let model = model
+        let more = StatusPanelMoreActions(
+            paused: model.paused,
+            canTogglePause: !model.busy && !model.scanning && !model.terminating,
+            canRelease: (!model.originals.isEmpty || !model.applicationAssignments.isEmpty) && !model.busy
+                && !model.scanning && !model.terminating,
+            togglePause: { [weak self] in finish { self?.togglePause() } },
+            reapply: { [weak self] in finish { self?.reapplyLayout() } },
+            release: { [weak self] in finish { self?.releaseAll() } },
+            desktopMenu: { [weak self] in finish { self?.enableDesktopMenu() } },
+            quit: { [weak self] in finish { self?.quitApp() } })
+        return StatusDashboardView(
+            monitors: monitors,
             shortcut: (model.preferences.shortcuts[ShortcutManager.Action.showTabs.rawValue]
                 ?? ShortcutManager.Action.showTabs.defaultBinding).display,
             settings: { [weak self] in finish { self?.showSettings() } },
@@ -537,31 +554,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             },
             showTabs: { [weak self] in finish { self?.revealTabs() } },
-            show: { [weak self] id in finish { self?.workspaces.handle(.showWorkspace(id)) } },
-            restore: { [weak self] id in finish { self?.workspaces.restore(id) } },
-            configure: { [weak self] id in
-                finish {
-                    self?.workspaces.select(id)
-                    self?.showSettings()
-                }
-            })
-        let host = NSHostingView(rootView: dashboard)
-        host.frame = NSRect(origin: .zero, size: host.fittingSize)
-        menu.item(withTag: 100)?.view = host
+            more: more)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        if menu is StatusDashboardMenu { updateDashboard(menu) }
         if menu is WorkspacesMenu {
             workspaces.updateContexts()
             menu.removeAllItems()
-            for screen in NSScreen.screens {
-                let item = menu.addItem(
-                    withTitle: L10n.tr("New workspace on \(screen.localizedName)…"),
-                    action: #selector(workspaceAction(_:)), keyEquivalent: "")
-                item.target = self
-                item.representedObject = SettingsCommand.newWorkspace(AppModel.screenID(screen))
-            }
+            // Workspaces are created and moved per desktop in Settings or the status panel.
+            let manage = menu.addItem(
+                withTitle: L10n.tr("Manage Monitors and Desktops…"), action: #selector(showWorkspacesSettings),
+                keyEquivalent: "")
+            manage.target = self
             menu.addItem(.separator())
             for summary in model.workspaceSummaries {
                 let state =
@@ -587,16 +591,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     entry.representedObject = summary.id
                     entry.isEnabled = summary.isHere
                 }
-                if !summary.isOpen {
-                    for screen in NSScreen.screens {
-                        let entry = actions.addItem(
-                            withTitle: L10n.tr("Open here on \(screen.localizedName)"),
-                            action: #selector(workspaceAction(_:)), keyEquivalent: "")
-                        entry.target = self
-                        entry.representedObject = SettingsCommand.openWorkspaceHere(
-                            summary.id, AppModel.screenID(screen))
-                    }
-                } else {
+                if summary.isOpen {
                     let entry = actions.addItem(
                         withTitle: L10n.tr("Close workspace"), action: #selector(workspaceAction(_:)), keyEquivalent: ""
                     )
@@ -624,17 +619,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
-        if let item = menu.items.first(where: { $0.action == #selector(revealTabs) }) {
-            item.title =
-                L10n.tr("Show Tabs · ")
-                + (model.preferences.shortcuts[ShortcutManager.Action.showTabs.rawValue]
-                ?? ShortcutManager.Action.showTabs.defaultBinding).display
-        }
-        pauseItem?.title = model.paused ? L10n.tr("Resume on This Desktop") : L10n.tr("Pause and Restore Windows")
-        pauseItem?.isEnabled = !model.busy && !model.scanning && !model.terminating
-        releaseItem?.isEnabled =
-            (!model.originals.isEmpty || !model.applicationAssignments.isEmpty) && !model.busy && !model.scanning
-            && !model.terminating
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

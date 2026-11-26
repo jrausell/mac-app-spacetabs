@@ -60,9 +60,10 @@ extension AppModel {
         commitPreferences(value)
     }
 
-    func applyProfile(_ id: UUID, automatically: Bool = false) {
+    /// In a workspace, `inPlace` applies the profile to this model after the coordinator bound it.
+    func applyProfile(_ id: UUID, automatically: Bool = false, inPlace: Bool = false) {
         if sendToManager(.applyProfile(id)) { return }
-        if let profileOpening {
+        if !inPlace, let profileOpening {
             if !automatically { profileOpening(id) }
             return
         }
