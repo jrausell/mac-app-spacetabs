@@ -60,6 +60,7 @@ enum SettingsCommand: Codable {
     case assignApp(String, Zone)
     case removeApp(String)
     case restore, forget, demo, reset, reapply, diagnostics, restartShortcuts
+    case resetInteractionMeasurements
     case shortcut(UInt32)
     case addApps([URL])
     case filter(Zone?)

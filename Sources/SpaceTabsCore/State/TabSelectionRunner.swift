@@ -8,8 +8,10 @@ public final class TabSelectionRunner {
     private var generation = 0
     public private(set) var isPending = false
     public init() {}
-    public func submit(_ work: @escaping @MainActor () async -> Void, onComplete: @escaping @MainActor () -> Void = {})
-    {
+    public func submit(
+        _ work: @escaping @MainActor () async -> Void, onComplete: @escaping @MainActor () -> Void = {},
+        onSkipped: @escaping @MainActor () -> Void = {}
+    ) {
         generation += 1
         let token = generation
         isPending = true
@@ -17,7 +19,10 @@ public final class TabSelectionRunner {
         previous?.cancel()
         task = Task {
             await previous?.value
-            guard !Task.isCancelled, self.generation == token else { return }
+            guard !Task.isCancelled, self.generation == token else {
+                onSkipped()
+                return
+            }
             defer {
                 if self.generation == token {
                     self.isPending = false

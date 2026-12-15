@@ -58,6 +58,12 @@ public struct RightDragCaptureLease: Sendable {
     }
     public func accepts(_ ticket: UUID) -> Bool { valid && generation == ticket }
     public mutating func dropped() { if valid { pendingDrop = true } }
+    /// Cleanup can resume after the next mouse-down has acquired its own lease.
+    public mutating func invalidate(ifCurrent ticket: UUID) -> Bool {
+        guard accepts(ticket) else { return false }
+        invalidate()
+        return true
+    }
     public mutating func invalidate() {
         generation = UUID()
         pendingDrop = false

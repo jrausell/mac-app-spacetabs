@@ -281,7 +281,7 @@
 "Release Window" = "Liberar ventana";
 "Release Window · ⌃⌥⌫" = "Liberar ventana · ⌃⌥⌫";
 "Release managed windows before starting the demo." = "Libera las ventanas gestionadas antes de iniciar la demostración.";
-"Release to assign" = "Suelta para asignar";
+"Release to assign to zone {0}" = "Suelta para asignar a la zona {0}";
 "Remove" = "Quitar";
 "Remove Assignment" = "Quitar asignación";
 "Repair Preferences and Keep a Backup" = "Reparar preferencias y conservar copia";
@@ -346,7 +346,7 @@
 "SpaceTabs could not finish quitting" = "SpaceTabs no pudo terminar de cerrarse";
 "SpaceTabs is paused. Resume to switch or move windows." = "SpaceTabs está en pausa. Reanuda para cambiar o mover ventanas.";
 "SpaceTabs needs Accessibility access to move and focus windows from other apps." = "SpaceTabs necesita acceso de Accesibilidad para mover y enfocar ventanas de otras aplicaciones.";
-"SpaceTabs {0}\nmacOS: {1}\nPID: {2}\nBundle: {3}\nExecutable: {4}\nSigning: {5}\nAccessibility: {6}\nDiscovery completed: {7}\nFull index completed: {8}\nPaused: {9}\nDesktop transition in progress: {10}\nDesktop changes: {11}\nLast desktop change: {12}\nAX notification support: {13}\nManaged windows: {14}\nShortcuts registered: {15}/{16}\nShortcut actions: {17}\nGlobal key presses: {18}\nLast shortcut: {19}\nShortcut errors: {20}\nTab clicks received: {21}\nSpaceTabs activation: {22}\nWorkspace restore requests: {23}\nLast workspace restore: {24}\nLast tab click: {25}\nTab switch in progress: {26}\nSelection pending: {27}\nSelection latency: {28}\nRight-drag gesture: {29}\n{30}\nLast message: {31}" = "SpaceTabs {0}\nmacOS: {1}\nPID: {2}\nPaquete: {3}\nEjecutable: {4}\nFirma: {5}\nAccesibilidad: {6}\nDetección completada: {7}\nÍndice completo: {8}\nEn pausa: {9}\nTransición de escritorio en curso: {10}\nCambios de escritorio: {11}\nÚltimo cambio de escritorio: {12}\nCompatibilidad con avisos AX: {13}\nVentanas gestionadas: {14}\nAtajos registrados: {15}/{16}\nAcciones de atajo: {17}\nPulsaciones globales: {18}\nÚltimo atajo: {19}\nErrores de atajos: {20}\nClics en pestañas recibidos: {21}\nActivación de SpaceTabs: {22}\nSolicitudes de restauración del espacio de trabajo: {23}\nÚltima restauración del espacio de trabajo: {24}\nÚltimo clic en pestaña: {25}\nCambio de pestaña en curso: {26}\nSelección pendiente: {27}\nLatencia de selección: {28}\nGesto de arrastre derecho: {29}\n{30}\nÚltimo mensaje: {31}";
+"SpaceTabs {0}\nmacOS: {1}\nPID: {2}\nBundle: {3}\nExecutable: {4}\nSigning: {5}\nAccessibility: {6}\nDiscovery completed: {7}\nFull index completed: {8}\nPaused: {9}\nDesktop transition in progress: {10}\nDesktop changes: {11}\nLast desktop change: {12}\nAX notification support: {13}\nManaged windows: {14}\nShortcuts registered: {15}/{16}\nShortcut actions: {17}\nGlobal key presses: {18}\nLast shortcut: {19}\nShortcut errors: {20}\nTab selection requests: {21}\nSpaceTabs activation: {22}\nWorkspace restore requests: {23}\nLast workspace restore: {24}\nLast tab selection request: {25}\nTab switch in progress: {26}\nSelection pending: {27}\nSelection latency: {28}\nRight-drag gesture: {29}\n{30}\nLast message: {31}" = "SpaceTabs {0}\nmacOS: {1}\nPID: {2}\nPaquete: {3}\nEjecutable: {4}\nFirma: {5}\nAccesibilidad: {6}\nDetección completada: {7}\nÍndice completo: {8}\nEn pausa: {9}\nTransición de escritorio en curso: {10}\nCambios de escritorio: {11}\nÚltimo cambio de escritorio: {12}\nCompatibilidad con avisos AX: {13}\nVentanas gestionadas: {14}\nAtajos registrados: {15}/{16}\nAcciones de atajo: {17}\nPulsaciones globales: {18}\nÚltimo atajo: {19}\nErrores de atajos: {20}\nSolicitudes de selección de pestañas: {21}\nActivación de SpaceTabs: {22}\nSolicitudes de restauración del espacio de trabajo: {23}\nÚltima restauración del espacio de trabajo: {24}\nÚltima solicitud de selección de pestaña: {25}\nCambio de pestaña en curso: {26}\nSelección pendiente: {27}\nLatencia de selección: {28}\nGesto de arrastre derecho: {29}\n{30}\nÚltimo mensaje: {31}";
 "Status and Diagnostics" = "Estado y diagnóstico";
 "Switching desktops" = "Cambiando de escritorio";
 "Tab Bar Background" = "Fondo de la barra de pestañas";
@@ -678,3 +678,15 @@
 "Adjust the sizes in Design. You can save this workspace as a new profile in Profiles." = "Ajusta los tamaños en Diseño. Puedes guardar este espacio como un perfil nuevo en Perfiles.";
 "Remaining height: B {0}% · C {1}%" = "Altura restante: B {0} % · C {1} %";
 "Choose Two Rows for Spotify above Chrome, or Three Rows for a third app." = "Elige Dos filas para colocar Spotify encima de Chrome o Tres filas para añadir otra aplicación.";
+"{0} of {1} accepted · {2} rejected · {3} cancelled · {4} superseded" = "{0} de {1} aceptados · {2} rechazados · {3} cancelados · {4} sustituidos";
+"Single tab clicks · {0}" = "Clics simples en pestañas · {0}";
+"Press to highlight request · {0}" = "Pulsación hasta solicitar el resaltado · {0}";
+"Focus request to confirmation · {0}" = "Solicitud de foco hasta su confirmación · {0}";
+"Release to confirmed focus · {0}" = "Soltar el botón hasta confirmar el foco · {0}";
+"Control + right-drag · {0}" = "Control + arrastre derecho · {0}";
+"Drag threshold to outline request · {0}" = "Inicio del arrastre hasta solicitar el contorno · {0}";
+"Drop to verified placement · {0}" = "Soltar la ventana hasta verificar su posición y tamaño · {0}";
+"Interaction Measurements" = "Mediciones de interacción";
+"All workspaces. Totals since launch or reset. Timings use the latest 128 samples per stage." = "Todos los espacios de trabajo. Totales desde el inicio de la app o el último reinicio de las mediciones. Los tiempos se calculan con las últimas 128 muestras de cada etapa.";
+"Copy Measurements" = "Copiar mediciones";
+"Reset Measurements" = "Reiniciar mediciones";

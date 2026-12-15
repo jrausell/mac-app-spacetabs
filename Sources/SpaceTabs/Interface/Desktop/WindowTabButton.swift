@@ -2,6 +2,11 @@ import AppKit
 import SpaceTabsCore
 import SwiftUI
 
+struct TabClickTiming {
+    let releasedAt: TimeInterval
+    let highlightDelay: TimeInterval
+}
+
 private final class ClickThroughTabButton: NSButton, NSDraggingSource {
     var windowID: UUID?
     var dragVisibility: @MainActor (Bool) -> Void = { _ in }
@@ -12,16 +17,28 @@ private final class ClickThroughTabButton: NSButton, NSDraggingSource {
         -> NSDragOperation
     { .move }
     private(set) var mouseClickCount = 1
+    private(set) var clickTiming: TabClickTiming?
     override func mouseDown(with event: NSEvent) {
         mouseClickCount = event.clickCount
-        defer { mouseClickCount = 1 }
+        defer {
+            mouseClickCount = 1
+            clickTiming = nil
+        }
         guard isEnabled, let window, let windowID else { return }
+        highlight(true)
+        let highlightDelay = ProcessInfo.processInfo.systemUptime - event.timestamp
+        defer { highlight(false) }
         let initial = event.locationInWindow
         while let next = window.nextEvent(
             matching: [.leftMouseDragged, .leftMouseUp], until: .distantFuture, inMode: .eventTracking, dequeue: true)
         {
             if next.type == .leftMouseUp {
-                if bounds.contains(convert(next.locationInWindow, from: nil)) { sendAction(action, to: target) }
+                if bounds.contains(convert(next.locationInWindow, from: nil)) {
+                    if mouseClickCount == 1 {
+                        clickTiming = TabClickTiming(releasedAt: next.timestamp, highlightDelay: highlightDelay)
+                    }
+                    sendAction(action, to: target)
+                }
                 return
             }
             if hypot(next.locationInWindow.x - initial.x, next.locationInWindow.y - initial.y) >= 5 {
@@ -52,13 +69,16 @@ struct WindowTabButton: NSViewRepresentable {
     let icon: NSImage?
     let foreground: NSColor
     let dragVisibility: @MainActor (Bool) -> Void
-    let action: @MainActor (Int) -> Void
+    let action: @MainActor (Int, TabClickTiming?) -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     @MainActor final class Coordinator: NSObject {
-        var action: @MainActor (Int) -> Void
-        init(action: @escaping @MainActor (Int) -> Void) { self.action = action }
-        @objc func clicked(_ sender: NSButton) { action((sender as? ClickThroughTabButton)?.mouseClickCount ?? 1) }
+        var action: @MainActor (Int, TabClickTiming?) -> Void
+        init(action: @escaping @MainActor (Int, TabClickTiming?) -> Void) { self.action = action }
+        @objc func clicked(_ sender: NSButton) {
+            let button = sender as? ClickThroughTabButton
+            action(button?.mouseClickCount ?? 1, button?.clickTiming)
+        }
     }
     func makeCoordinator() -> Coordinator { Coordinator(action: action) }
     func makeNSView(context: Context) -> NSButton {

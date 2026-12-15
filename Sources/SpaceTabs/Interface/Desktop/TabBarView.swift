@@ -23,8 +23,8 @@ struct TabBarView: View {
             windowID: id, title: model.titles[id] ?? L10n.tr("Window"), icon: icon(for: id),
             foreground: NSColor(Color(tabColor: palette.foreground)),
             dragVisibility: model.tabDragVisibility
-        ) { clickCount in
-            model.select(id, zone: zone, fillZone: clickCount == 2)
+        ) { clickCount, timing in
+            model.select(id, zone: zone, fillZone: clickCount == 2, clickTiming: timing)
         }
         .padding(.vertical, 1)
         .background(

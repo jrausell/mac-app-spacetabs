@@ -48,6 +48,7 @@ struct SettingsState: Codable, Equatable, Sendable {
     let rightDragDetails: String
     let rightDragStatus: String
     let selectionTimings: TimingStatistics
+    let interactionSamples: InteractionSamples
     let switchingTabs: Bool
     let warnings: [String]
     let shortcutWarnings: [String]
@@ -116,6 +117,7 @@ struct SettingsState: Codable, Equatable, Sendable {
         rightDragDetails = model.rightDragDetails
         rightDragStatus = model.rightDragStatus
         selectionTimings = model.selectionTimings
+        interactionSamples = model.interactionDiagnostics.samples
         switchingTabs = model.switchingTabs
         warnings = model.warnings
         shortcutWarnings = model.shortcutWarnings
@@ -188,6 +190,9 @@ struct SettingsState: Codable, Equatable, Sendable {
         model.rightDragDetails = rightDragDetails
         model.rightDragStatus = rightDragStatus
         model.selectionTimings = selectionTimings
+        if model.interactionDiagnostics.samples != interactionSamples {
+            model.interactionDiagnostics.samples = interactionSamples
+        }
         if model.switchingTabs != switchingTabs { model.switchingTabs = switchingTabs }
         if model.warnings != warnings { model.warnings = warnings }
         if model.shortcutWarnings != shortcutWarnings { model.shortcutWarnings = shortcutWarnings }

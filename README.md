@@ -197,7 +197,8 @@ You are welcome to use, modify, and fork the code under [GNU GPLv3](LICENSE). Up
 | [Testing](docs/TESTING.md) | Automated checks and real-desktop scenarios. |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Permissions, focus, gestures, and useful diagnostics. |
 | [Signing](SIGNING.md) | Stable app identity and local development certificates. |
-| [Roadmap](docs/ROADMAP.md) | Engineering priorities and public-release preparation. |
+| [Roadmap](docs/ROADMAP.md) | Proposed milestones and public-release preparation. |
+| [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Ordered tasks, data migrations and desktop acceptance tests for each milestone. |
 | [Changelog](CHANGELOG.md) | Source milestones and recent changes. |
 
 ## Author and license

@@ -65,7 +65,7 @@ final class AppModel {
     @ObservationIgnored var profileOpening: ((UUID) -> Void)?
     @ObservationIgnored var profileSaved: ((UUID) -> Void)?
     @ObservationIgnored var workspaceCommand: ((SettingsCommand) -> Void)?
-    @ObservationIgnored var transferDraggedWindow: ((WindowSnapshot, Zone) -> Bool)?
+    @ObservationIgnored var transferDraggedWindow: ((WindowSnapshot, Zone, InteractionMeasurement?) -> Bool)?
     @ObservationIgnored var windowIsEligible: ((WindowSnapshot) -> Bool)?
     @ObservationIgnored weak var discoveryOwner: AppModel?
     @ObservationIgnored var discoveryBundles: (() -> Set<String>)?
@@ -115,6 +115,7 @@ final class AppModel {
     // MARK: - Interaction and diagnostics
 
     var selectionTimings = TimingStatistics()
+    @ObservationIgnored var interactionDiagnostics = InteractionDiagnostics()
     var rightDragStatus = L10n.tr("Not started")
     var rightDragDetails = L10n.tr("No gesture events")
     var showQuickSwitcher: () -> Void = {}

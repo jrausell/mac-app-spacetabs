@@ -65,6 +65,16 @@ A manual pause is retained. A native Space transition should only cause temporar
 
 Read the current message before resuming. **Release All** is available when you want to stop managing the windows. Do not repeatedly force reflow while a real app is failing recovery.
 
+## Measure tab clicks and drops
+
+Open **Settings → Diagnostics → Interaction Measurements** and choose **Reset Measurements**. Reproduce the problem, then choose **Copy Measurements**. This copies only the numbers and their labels across all workspaces. Reset clears this group in memory and excludes late results from earlier requests. It leaves the layout, other counters and log history intact.
+
+- **Single tab clicks** count the first click on an enabled tab. Shortcuts, search, demo clicks and the second click that fills a zone are excluded. Compare the time from mouse release to confirmed focus with the time spent requesting and confirming focus. The first interval also includes time waiting for earlier work.
+- **Control + right-drag** counts attempts received by the mouse filter. A click without movement or releasing Control early counts as cancelled. A newer action can supersede an unfinished request. A refusal or failed placement counts as rejected. Success means placement was verified, including the registry update for a cross-workspace transfer. The app can still refuse a later focus request.
+- **Highlight and outline** timings stop when SpaceTabs requests visual feedback. macOS draws it later. The outline timing starts when movement crosses the drag threshold. Quick drops may finish before an outline appears.
+
+Totals cover completed attempts since launch or reset. Each timing shows the median and 95th percentile of its latest 128 valid samples. Only successful focus and placement confirmations enter those two timings. If counts do not change, check whether the input reached SpaceTabs using the gesture and shortcut counters. **Copy Full Diagnostics** includes additional information that may be private.
+
 ## What to include in a report
 
 Give the version, build source, macOS version, affected apps, template, display arrangement, steps, and expected result. Use **Copy Full Diagnostics**, then remove private paths and document/window names before sharing it. A screenshot can help explain visual layout, but diagnostics are more useful for event and focus failures.

@@ -179,7 +179,12 @@ import SpaceTabsCore
         }
         DiagnosticLog.shared.record(
             "settings.command", details: ["command": String(String(describing: command).prefix { $0 != "(" })])
-        model.noteUserInteraction()
+        // Resetting measurements must not cancel an in-flight focus or drop.
+        if case .resetInteractionMeasurements = command {
+            model.interactionDiagnostics.reset()
+        } else {
+            model.noteUserInteraction()
+        }
         switch command {
         case .openHowTo:
             model.howToRequest += 1
@@ -259,6 +264,7 @@ import SpaceTabsCore
         case .reset: model.resetConfiguration()
         case .reapply: model.reapplyLayout()
         case .diagnostics: model.copyDiagnostics()
+        case .resetInteractionMeasurements: break
         case .restartShortcuts: model.restartShortcuts()
         case .shortcut(let id):
             if let action = ShortcutManager.Action(rawValue: id) {

@@ -2,7 +2,10 @@ import AppKit
 import SpaceTabsCore
 
 extension AppModel {
-    func select(_ id: UUID, zone: Zone, requestFocus: Bool = true, fillZone: Bool = false) {
+    func select(
+        _ id: UUID, zone: Zone, requestFocus: Bool = true, fillZone: Bool = false,
+        clickTiming: TabClickTiming? = nil
+    ) {
         tabClickCount += 1
         lastTabClick =
             L10n.tr(
@@ -13,11 +16,26 @@ extension AppModel {
             activeZone = zone
             return
         }
-        guard tabs.windows[zone, default: []].contains(id), !managementSuspended, !terminating else { return }
+        let measurement = clickTiming.flatMap { timing -> InteractionMeasurement? in
+            guard requestFocus, !fillZone else { return nil }
+            let request = InteractionMeasurement(.click, recorder: interactionDiagnostics)
+            request.click(releasedAt: timing.releasedAt, highlightDelay: timing.highlightDelay)
+            return request
+        }
+        guard tabs.windows[zone, default: []].contains(id), !managementSuspended, !terminating else {
+            measurement?.finish(.rejected)
+            return
+        }
         let revision = userChoseWindow(in: zone)
         let selectionStarted = ContinuousClock.now
         tabSelectionRunner.submit { [weak self] in
-            guard let self else { return }
+            guard let self else {
+                measurement?.finish(.cancelled)
+                return
+            }
+            defer {
+                measurement?.finish(presentationRevision != revision ? .superseded : .cancelled)
+            }
             let trace = DiagnosticOperation(
                 "selectTab",
                 details: [
@@ -49,13 +67,18 @@ extension AppModel {
                     try Task.checkCancellation()
                     guard presentationRevision == revision else { throw CancellationError() }
                 }
-                if requestFocus { try await focus(id, revision: revision) }
+                if requestFocus {
+                    measurement?.requestingFocus()
+                    try await focus(id, revision: revision)
+                }
                 guard !Task.isCancelled, presentationRevision == revision else { throw CancellationError() }
+                measurement?.finish(.accepted)
                 tabs.select(id, in: zone)
                 activeZone = zone
                 selectionTimings.record(selectionStarted.duration(to: .now))
                 message = nil
             } catch is CancellationError {} catch {
+                measurement?.finish(presentationRevision != revision ? .superseded : .rejected)
                 DiagnosticLog.shared.failure(error, operation: "selectTab", details: diagnosticContext)
                 message = error.localizedDescription
                 if let failure = error as? WindowError, !failure.recoveryStates.isEmpty { paused = true }
@@ -70,6 +93,8 @@ extension AppModel {
         } onComplete: { [weak self] in
             self?.restoreSavedSession(automatically: true)
             self?.applyApplicationAssignments()
+        } onSkipped: { [weak self] in
+            measurement?.finish(self?.presentationRevision == revision ? .cancelled : .superseded)
         }
     }
 

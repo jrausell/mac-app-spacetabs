@@ -6,11 +6,13 @@ import SwiftUI
 /// callback. Event coordinates come directly from Quartz, never NSEvent cache.
 @MainActor final class RightButtonDragController {
     private weak var model: AppModel?
+    private weak var diagnostics: InteractionDiagnostics?
     var modelAtPoint: ((CGPoint) -> AppModel?)?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var state = RightDragState()
     private var lease = RightDragCaptureLease()
+    private var measurement: InteractionMeasurement?
     private var token: UUID?
     private var capture: Task<Void, Never>?
     private var drop: Task<Void, Never>?
@@ -53,6 +55,7 @@ import SwiftUI
     }
     func start(model: AppModel) {
         self.model = model
+        diagnostics = model.interactionDiagnostics
         update()
     }
     func update() {
@@ -107,19 +110,21 @@ import SwiftUI
         }
         switch type {
         case .rightMouseDown:
+            if state.tracking || lease.pendingDrop {
+                state.reset()
+                clearCapture(outcome: .superseded)
+            }
             if let modelAtPoint { model = modelAtPoint(event.unflippedLocation) }
             rawDownCount += 1
             lastFlags = event.flags.rawValue
-            if state.tracking {
-                state.reset()
-                clearCapture()
-            }
             guard control(event) else {
                 publishDiagnostics()
                 return false
             }
             downCount += 1
+            let request = diagnostics.map { InteractionMeasurement(.rightDrag, recorder: $0) }
             guard available, !CGEventSource.buttonState(.combinedSessionState, button: .left) else {
+                request?.finish(.rejected)
                 record(
                     L10n.tr(
                         "Control + right-click received, but window management is unavailable or the left button is held."
@@ -127,6 +132,7 @@ import SwiftUI
                 return false
             }
             clearCapture()
+            measurement = request
             let ticket = lease.begin()
             state.begin(at: event.unflippedLocation)
             motionReported = false
@@ -160,6 +166,8 @@ import SwiftUI
                 } catch {
                     guard let self, lease.accepts(ticket), !Task.isCancelled else { return }
                     lease.invalidate()
+                    measurement?.finish(.rejected)
+                    measurement = nil
                     state.cancel()
                     record(L10n.tr("Could not capture the window: \(error.localizedDescription)"))
                     scheduleDraw()
@@ -180,6 +188,7 @@ import SwiftUI
             }
             if state.dragged && !state.cancelled && !motionReported {
                 motionReported = true
+                measurement?.beganDragging(at: Double(event.timestamp) / 1e9)
                 record(
                     L10n.tr(
                         "Pointer movement received from Quartz\(token == nil ? L10n.tr("; waiting for the window capture") : "")."
@@ -207,7 +216,7 @@ import SwiftUI
             state.reset()
             scheduleDraw()
             guard let destination, let model, let receiver else {
-                clearCapture()
+                clearCapture(outcome: wasCancelled || !wasDragged ? .cancelled : .rejected)
                 if !wasCancelled {
                     record(
                         wasDragged
@@ -217,6 +226,7 @@ import SwiftUI
                 return true
             }
             lease.dropped()
+            measurement?.dropped(at: Double(event.timestamp) / 1e9)
             let ticket = lease.generation
             let desktop = revision
             let userRevision = interaction
@@ -233,6 +243,8 @@ import SwiftUI
                 guard let self, let model, lease.accepts(ticket), !Task.isCancelled else { return }
                 let manager = model.windowManager
                 guard let candidate = token else {
+                    measurement?.finish(.rejected)
+                    measurement = nil
                     record(L10n.tr("No valid window was found."))
                     lease.invalidate()
                     return
@@ -247,8 +259,7 @@ import SwiftUI
                         self.frames(for: receiver)[destination] == target
                     else {
                         await manager.discardDragCandidate(candidate)
-                        record(L10n.tr("Assignment cancelled by a newer action or layout change."))
-                        lease.invalidate()
+                        finishSupersededDrop(ticket)
                         return
                     }
                     let window = try await manager.finishDragCandidate(candidate)
@@ -257,23 +268,36 @@ import SwiftUI
                         receiver.desktopRevision == receiverDesktop,
                         receiver.presentationRevision == receiverInteraction,
                         self.frames(for: receiver)[destination] == target
-                    else { return }
+                    else {
+                        finishSupersededDrop(ticket)
+                        return
+                    }
                     lease.invalidate()
                     dropCount += 1
-                    receiver.assignDraggedWindow(window, to: destination)
+                    let request = measurement
+                    measurement = nil
+                    receiver.assignDraggedWindow(window, to: destination, measurement: request)
                     record(L10n.tr("Assignment requested for zone \(destination.title)."))
                 } catch {
                     await manager.discardDragCandidate(candidate)
+                    guard lease.invalidate(ifCurrent: ticket) else { return }
+                    measurement?.finish(Task.isCancelled ? .cancelled : .rejected)
+                    measurement = nil
                     if !Task.isCancelled {
                         record(L10n.tr("Could not assign the window: \(error.localizedDescription)"))
                         model.message = error.localizedDescription
                     }
-                    lease.invalidate()
                 }
             }
             return true
         default: return false
         }
+    }
+    private func finishSupersededDrop(_ ticket: UUID) {
+        guard lease.invalidate(ifCurrent: ticket) else { return }
+        measurement?.finish(.superseded)
+        measurement = nil
+        record(L10n.tr("Assignment cancelled by a newer action or layout change."))
     }
     private func record(_ stage: String) {
         journal.append("\(Date.now.formatted(date: .omitted, time: .standard)) · \(stage)")
@@ -315,7 +339,10 @@ import SwiftUI
         }
         if let ghost {
             if ghost.frame != previewFrame { ghost.setFrame(previewFrame, display: true) }
-            if !ghost.isVisible { ghost.orderFrontRegardless() }
+            if !ghost.isVisible {
+                ghost.orderFrontRegardless()
+                measurement?.requestedOutline()
+            }
         }
         let receiver = destinationModel(at: state.pointer)
         if previewModel !== receiver {
@@ -334,8 +361,7 @@ import SwiftUI
             let panel = panels[zone] ?? makePanel()
             panels[zone] = panel
             panel.contentView = NSHostingView(
-                rootView: ZoneDropOverlay(
-                    zone: zone, highlighted: zone == hovered, borderColor: model.tabAppearance.dragBorderColor))
+                rootView: ZoneDropOverlay(zone: zone, highlighted: zone == hovered, destination: receiver))
             panel.setFrame(frame, display: true)
             panel.orderFrontRegardless()
         }
@@ -359,7 +385,9 @@ import SwiftUI
         hover = nil
         previewVisible = false
     }
-    private func clearCapture() {
+    private func clearCapture(outcome: InteractionOutcome = .cancelled) {
+        measurement?.finish(outcome)
+        measurement = nil
         lease.invalidate()
         capture?.cancel()
         capture = nil

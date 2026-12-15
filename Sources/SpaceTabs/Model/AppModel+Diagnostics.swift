@@ -25,6 +25,15 @@ extension AppModel {
         }
     }
 
+    func resetInteractionMeasurements() {
+        if !sendToManager(.resetInteractionMeasurements) { interactionDiagnostics.reset() }
+    }
+
+    func copyInteractionMeasurements() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(interactionDiagnostics.samples.summary, forType: .string)
+    }
+
     func isLoadingTabs(in zone: Zone) -> Bool {
         guard trusted, !demo, !managementSuspended, !configurationBlocked, !terminating else { return false }
         if !hasCompletedDiscovery { return true }
@@ -61,6 +70,7 @@ extension AppModel {
     func copyDiagnostics() {
         if sendToManager(.diagnostics) { return }
         let status = diagnosticSummary
+        let measurements = interactionDiagnostics.samples.summary
         Task {
             let counters = await windowManager.discoveryDiagnostics()
             let catalogScans = await applicationCatalog.scanCount
@@ -68,6 +78,7 @@ extension AppModel {
             let history = await DiagnosticLog.shared.history()
             let report = [
                 status,
+                measurements,
                 counters,
                 L10n.tr("Catalog scans: \(catalogScans)"),
                 L10n.tr("Installed apps: \(installedApplications.count)"),
@@ -102,11 +113,11 @@ extension AppModel {
             Global key presses: \(globalShortcutEventCount)
             Last shortcut: \(lastShortcutEvent)
             Shortcut errors: \(shortcutWarnings.joined(separator: "; "))
-            Tab clicks received: \(tabClickCount)
+            Tab selection requests: \(tabClickCount)
             SpaceTabs activation: \(workspaceActivationEvent)
             Workspace restore requests: \(workspacePresentationRequests)
             Last workspace restore: \(workspacePresentationStatus)
-            Last tab click: \(lastTabClick)
+            Last tab selection request: \(lastTabClick)
             Tab switch in progress: \(switchingTabs)
             Selection pending: \(tabSelectionRunner.isPending)
             Selection latency: \(selectionTimings.summary)

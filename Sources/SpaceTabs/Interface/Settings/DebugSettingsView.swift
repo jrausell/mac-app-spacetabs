@@ -28,6 +28,22 @@ struct DebugSettingsView: View {
                         }
                     }.padding(8)
                 }
+                GroupBox(L10n.tr("Interaction Measurements")) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(
+                            L10n.tr(
+                                "All workspaces. Totals since launch or reset. Timings use the latest 128 samples per stage."
+                            )
+                        )
+                        .font(.caption).foregroundStyle(.secondary)
+                        Text(model.interactionDiagnostics.samples.summary)
+                            .font(.callout).monospacedDigit().textSelection(.enabled)
+                        HStack {
+                            Button(L10n.tr("Copy Measurements")) { model.copyInteractionMeasurements() }
+                            Button(L10n.tr("Reset Measurements")) { model.resetInteractionMeasurements() }
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
+                }
                 GroupBox(L10n.tr("Current State")) {
                     VStack(alignment: .leading, spacing: 8) {
                         LabeledContent(

@@ -125,6 +125,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
                 persistence: PersistenceStore(url: store.url), windowManager: discovery.windowManager,
                 applicationCatalog: discovery.applicationCatalog)
         let runtime = Runtime(model)
+        model.interactionDiagnostics = discovery.interactionDiagnostics
         runtimes[record.id] = runtime
         model.workspaceID = record.id
         model.workspaceName = record.name
@@ -167,8 +168,8 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         model.profileOpening = { [weak self] id in self?.changeProfile(record.id, to: id) }
         model.profileSaved = { [weak self] id in self?.bindSavedProfile(id, workspace: record.id) }
         model.workspaceCommand = { [weak self] command in self?.handle(command) }
-        model.transferDraggedWindow = { [weak self] window, zone in
-            self?.beginTransfer(window, to: record.id, zone: zone) ?? false
+        model.transferDraggedWindow = { [weak self] window, zone, measurement in
+            self?.beginTransfer(window, to: record.id, zone: zone, measurement: measurement) ?? false
         }
         model.windowIsEligible = { [weak self] window in self?.eligible(window, for: record.id) ?? false }
         if model !== discovery {
@@ -672,7 +673,9 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
     }
 
     /// Only a completed user drag may move a live claim between visible workspaces.
-    private func beginTransfer(_ window: WindowSnapshot, to id: UUID, zone: Zone) -> Bool {
+    private func beginTransfer(
+        _ window: WindowSnapshot, to id: UUID, zone: Zone, measurement: InteractionMeasurement?
+    ) -> Bool {
         guard let target = runtimes[id], let number = window.windowNumber,
             let source = runtimes.values.first(where: { $0 !== target && $0.model.originals[window.id] != nil }),
             source.model.windows.contains(where: {
@@ -682,7 +685,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         let model = target.model
         let revision = model.userChoseWindow(in: zone)
         let context = contextRevision
-        model.perform(duringDiscovery: true) {
+        model.perform(duringDiscovery: true, drop: measurement) {
             guard self.contextRevision == context, model.presentationRevision == revision,
                 self.canTransfer(source, target, window.id, zone)
             else { throw CancellationError() }
@@ -702,6 +705,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
                 undo: {
                     try await manager.restore(window.id, state: window.state)
                 })
+            measurement?.finish(.accepted)
             model.showTabBarsAfterInteraction()
             if self.contextRevision == context { try await model.focus(window.id, revision: revision) }
         }

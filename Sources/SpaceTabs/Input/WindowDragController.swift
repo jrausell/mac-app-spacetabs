@@ -193,7 +193,7 @@ final class WindowDragController {
     }
 
     private func draw() {
-        guard state.isVisible else {
+        guard state.isVisible, let model else {
             hide()
             return
         }
@@ -202,7 +202,7 @@ final class WindowDragController {
             hide()
             return
         }
-        let borderColor = model?.tabAppearance.dragBorderColor ?? .white
+        let borderColor = model.tabAppearance.dragBorderColor
         if displayedFrames == geometry && displayedHover == state.hovered && displayedBorderColor == borderColor {
             return
         }
@@ -230,7 +230,7 @@ final class WindowDragController {
                 panels[zone] = panel
             }
             panel.contentView = NSHostingView(
-                rootView: ZoneDropOverlay(zone: zone, highlighted: state.hovered == zone, borderColor: borderColor))
+                rootView: ZoneDropOverlay(zone: zone, highlighted: state.hovered == zone, destination: model))
             if panel.frame != frame { panel.setFrame(frame, display: true) }
             if !panel.isVisible { panel.orderFrontRegardless() }
         }
@@ -275,7 +275,18 @@ struct ZoneDropOverlay: View {
     let zone: Zone
     let highlighted: Bool
     let borderColor: TabColor
+    private let location: String
+    private let zoneLabel: String
     private var tint: Color { Color(tabColor: borderColor) }
+
+    init(zone: Zone, highlighted: Bool, destination: AppModel) {
+        self.zone = zone
+        self.highlighted = highlighted
+        borderColor = destination.tabAppearance.dragBorderColor
+        zoneLabel = destination.zoneLabel(zone)
+        location = [destination.screen?.localizedName ?? "", destination.workspaceName]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     var body: some View {
         let _ = localization.language
@@ -289,9 +300,17 @@ struct ZoneDropOverlay: View {
             )
             .overlay {
                 if highlighted {
-                    Text(L10n.tr("Release to assign")).font(.callout)
-                        .foregroundStyle(.white).padding(16)
-                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                    VStack(spacing: 4) {
+                        if !location.isEmpty {
+                            Text(verbatim: location).font(.caption).lineLimit(2)
+                        }
+                        Text(L10n.tr("Release to assign to zone \(zoneLabel)"))
+                            .font(.callout.bold()).lineLimit(2)
+                    }
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white).padding(12)
+                    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+                    .padding(8)
                 }
             }
             .overlay(alignment: .topLeading) {

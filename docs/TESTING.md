@@ -122,6 +122,16 @@ Timing summaries show the most recent bounded samples, not a full benchmark. Use
 
 The latest cleanup was checked locally with automated tests and release compilation. Gesture delivery, focus, display reconnection, permission persistence, and visual layout still require a graphical session.
 
+### Interaction measurements
+
+1. Follow the [reference run](IMPLEMENTATION_PLAN.md#reference-run) on a packaged build. Reset the measurement group before the deliberate clicks. Confirm counts follow the actions across both workspaces even when Settings shows just one workspace. Copy the figures before testing rapid clicks.
+2. Verify keyboard and search selections change the older selection metric without increasing the physical click count. Compare a fast focus change, a delayed one and a rejected one. A rejected request must never supply a successful focus time.
+3. Check that the highlighted destination names the correct monitor, workspace and zone when dragging between two B zones. Try custom names in English and Spanish. A quick successful drop can have a placement time without an outline time.
+4. Release Control first, drop outside the zones and interrupt a pending drop with a new one. Check the cancellation, rejection and superseded counts. Delayed cleanup must leave the new capture valid. Verify an accepted transfer keeps its original Release frame.
+5. Reset while an action is pending. Old completions must leave the new run empty. Copy Measurements should contain only labels, counts and timings. Check language changes and the narrowest Settings width.
+
+Automated tests cover synthetic timestamps, bounded samples, skipped requests, delayed cleanup and scoped Settings resets. They cannot establish actual input delivery, screen presentation or macOS focus latency.
+
 ### Browser page and pending-tab regressions
 
 - Use a Chrome window with many web tabs. Changing or closing its active web tab must not create additional SpaceTabs tabs. Distinct assigned native Chrome windows must remain independent. Test with the same URL in two windows and overlapping window frames.

@@ -281,7 +281,7 @@
 "Release Window" = "Release Window";
 "Release Window · ⌃⌥⌫" = "Release Window · ⌃⌥⌫";
 "Release managed windows before starting the demo." = "Release managed windows before starting the demo.";
-"Release to assign" = "Release to assign";
+"Release to assign to zone {0}" = "Release to assign to zone {0}";
 "Remove" = "Remove";
 "Remove Assignment" = "Remove Assignment";
 "Repair Preferences and Keep a Backup" = "Repair Preferences and Keep a Backup";
@@ -346,7 +346,7 @@
 "SpaceTabs could not finish quitting" = "SpaceTabs could not finish quitting";
 "SpaceTabs is paused. Resume to switch or move windows." = "SpaceTabs is paused. Resume to switch or move windows.";
 "SpaceTabs needs Accessibility access to move and focus windows from other apps." = "SpaceTabs needs Accessibility access to move and focus windows from other apps.";
-"SpaceTabs {0}\nmacOS: {1}\nPID: {2}\nBundle: {3}\nExecutable: {4}\nSigning: {5}\nAccessibility: {6}\nDiscovery completed: {7}\nFull index completed: {8}\nPaused: {9}\nDesktop transition in progress: {10}\nDesktop changes: {11}\nLast desktop change: {12}\nAX notification support: {13}\nManaged windows: {14}\nShortcuts registered: {15}/{16}\nShortcut actions: {17}\nGlobal key presses: {18}\nLast shortcut: {19}\nShortcut errors: {20}\nTab clicks received: {21}\nSpaceTabs activation: {22}\nWorkspace restore requests: {23}\nLast workspace restore: {24}\nLast tab click: {25}\nTab switch in progress: {26}\nSelection pending: {27}\nSelection latency: {28}\nRight-drag gesture: {29}\n{30}\nLast message: {31}" = "SpaceTabs {0}\nmacOS: {1}\nPID: {2}\nBundle: {3}\nExecutable: {4}\nSigning: {5}\nAccessibility: {6}\nDiscovery completed: {7}\nFull index completed: {8}\nPaused: {9}\nDesktop transition in progress: {10}\nDesktop changes: {11}\nLast desktop change: {12}\nAX notification support: {13}\nManaged windows: {14}\nShortcuts registered: {15}/{16}\nShortcut actions: {17}\nGlobal key presses: {18}\nLast shortcut: {19}\nShortcut errors: {20}\nTab clicks received: {21}\nSpaceTabs activation: {22}\nWorkspace restore requests: {23}\nLast workspace restore: {24}\nLast tab click: {25}\nTab switch in progress: {26}\nSelection pending: {27}\nSelection latency: {28}\nRight-drag gesture: {29}\n{30}\nLast message: {31}";
+"SpaceTabs {0}\nmacOS: {1}\nPID: {2}\nBundle: {3}\nExecutable: {4}\nSigning: {5}\nAccessibility: {6}\nDiscovery completed: {7}\nFull index completed: {8}\nPaused: {9}\nDesktop transition in progress: {10}\nDesktop changes: {11}\nLast desktop change: {12}\nAX notification support: {13}\nManaged windows: {14}\nShortcuts registered: {15}/{16}\nShortcut actions: {17}\nGlobal key presses: {18}\nLast shortcut: {19}\nShortcut errors: {20}\nTab selection requests: {21}\nSpaceTabs activation: {22}\nWorkspace restore requests: {23}\nLast workspace restore: {24}\nLast tab selection request: {25}\nTab switch in progress: {26}\nSelection pending: {27}\nSelection latency: {28}\nRight-drag gesture: {29}\n{30}\nLast message: {31}" = "SpaceTabs {0}\nmacOS: {1}\nPID: {2}\nBundle: {3}\nExecutable: {4}\nSigning: {5}\nAccessibility: {6}\nDiscovery completed: {7}\nFull index completed: {8}\nPaused: {9}\nDesktop transition in progress: {10}\nDesktop changes: {11}\nLast desktop change: {12}\nAX notification support: {13}\nManaged windows: {14}\nShortcuts registered: {15}/{16}\nShortcut actions: {17}\nGlobal key presses: {18}\nLast shortcut: {19}\nShortcut errors: {20}\nTab selection requests: {21}\nSpaceTabs activation: {22}\nWorkspace restore requests: {23}\nLast workspace restore: {24}\nLast tab selection request: {25}\nTab switch in progress: {26}\nSelection pending: {27}\nSelection latency: {28}\nRight-drag gesture: {29}\n{30}\nLast message: {31}";
 "Status and Diagnostics" = "Status and Diagnostics";
 "Switching desktops" = "Switching desktops";
 "Tab Bar Background" = "Tab Bar Background";
@@ -678,3 +678,15 @@
 "Adjust the sizes in Design. You can save this workspace as a new profile in Profiles." = "Adjust the sizes in Design. You can save this workspace as a new profile in Profiles.";
 "Remaining height: B {0}% · C {1}%" = "Remaining height: B {0}% · C {1}%";
 "Choose Two Rows for Spotify above Chrome, or Three Rows for a third app." = "Choose Two Rows for Spotify above Chrome, or Three Rows for a third app.";
+"{0} of {1} accepted · {2} rejected · {3} cancelled · {4} superseded" = "{0} of {1} accepted · {2} rejected · {3} cancelled · {4} superseded";
+"Single tab clicks · {0}" = "Single tab clicks · {0}";
+"Press to highlight request · {0}" = "Press to highlight request · {0}";
+"Focus request to confirmation · {0}" = "Focus request to confirmation · {0}";
+"Release to confirmed focus · {0}" = "Release to confirmed focus · {0}";
+"Control + right-drag · {0}" = "Control + right-drag · {0}";
+"Drag threshold to outline request · {0}" = "Drag threshold to outline request · {0}";
+"Drop to verified placement · {0}" = "Drop to verified placement · {0}";
+"Interaction Measurements" = "Interaction Measurements";
+"All workspaces. Totals since launch or reset. Timings use the latest 128 samples per stage." = "All workspaces. Totals since launch or reset. Timings use the latest 128 samples per stage.";
+"Copy Measurements" = "Copy Measurements";
+"Reset Measurements" = "Reset Measurements";

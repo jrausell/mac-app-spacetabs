@@ -4,6 +4,8 @@ Version numbers below describe local source milestones. They do not imply publis
 
 ## 0.9.0 — Unreleased
 
+- Measure tab clicks and Control + right-drag across workspaces. Copy or reset the local counts and timings in Settings → Diagnostics.
+- Show the monitor, workspace and zone on a highlighted drop target. Keep delayed cleanup from cancelling a newer Control + right-drag.
 - Manage workspaces by monitor and macOS desktop from the menu bar or Settings. Choose **Create → New Workspace…** to name a workspace and preview its layout before saving.
 - Add full-width Two Rows and Three Rows templates with adjustable heights. The new workspace form suggests a 50/50 split on portrait monitors.
 - Bring Settings forward when opened from the menu bar, including when the helper starts for the first time.

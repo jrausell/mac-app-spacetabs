@@ -132,6 +132,20 @@ import Testing
     #expect(!ended)
 }
 
+@Test func delayedDropCleanupCannotCancelTheNextCapture() {
+    var lease = RightDragCaptureLease()
+    let interrupted = lease.begin()
+    lease.dropped()
+    let current = lease.begin()
+    lease.dropped()
+    let staleCleanup = lease.invalidate(ifCurrent: interrupted)
+    #expect(!staleCleanup)
+    #expect(lease.accepts(current) && lease.pendingDrop)
+    let currentCleanup = lease.invalidate(ifCurrent: current)
+    #expect(currentCleanup)
+    #expect(!lease.accepts(current) && !lease.pendingDrop)
+}
+
 @Test func rightDragCaptureCanCompleteAfterMouseUpForTheSameDrop() {
     var lease = RightDragCaptureLease()
     let ticket = lease.begin()

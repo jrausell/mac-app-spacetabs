@@ -4,7 +4,7 @@ import SpaceTabsCore
 extension AppModel {
     func assign(
         _ id: UUID, to zone: Zone, requestFocus: Bool = true, duringDiscovery: Bool = false,
-        replacingPending savedID: UUID? = nil
+        replacingPending savedID: UUID? = nil, drop: InteractionMeasurement? = nil
     ) {
         if let savedID {
             if sendToManager(.synchronizePendingWindow(savedID, id)) { return }
@@ -15,6 +15,7 @@ extension AppModel {
             return
         }
         guard activeZones.contains(zone), windows.first(where: { $0.id == id }).map(eligibleWindow) ?? demo else {
+            drop?.finish(.rejected)
             return
         }
         if demo {
@@ -28,7 +29,7 @@ extension AppModel {
         let revision = userChoseWindow(in: zone)
         let desktop = desktopRevision
         let placementInput = PlacementInputSnapshot.capture()
-        perform(duringDiscovery: duringDiscovery) {
+        perform(duringDiscovery: duringDiscovery, drop: drop) {
             guard self.windows.first(where: { $0.id == id }).map(self.eligibleWindow) == true else {
                 throw CancellationError()
             }
@@ -77,6 +78,7 @@ extension AppModel {
             }
             self.originals[id] = original
             self.tabs.assign(id, to: zone)
+            drop?.finish(.accepted)
             if let savedID {
                 self.pendingTabs.removeAll { $0.id == savedID }
                 self.pendingWindowChoices[savedID] = nil
@@ -92,15 +94,19 @@ extension AppModel {
         }
     }
 
-    func assignDraggedWindow(_ snapshot: WindowSnapshot, to destination: Zone) {
+    func assignDraggedWindow(
+        _ snapshot: WindowSnapshot, to destination: Zone, measurement: InteractionMeasurement? = nil
+    ) {
         guard eligibleWindow(snapshot) else {
-            if transferDraggedWindow?(snapshot, destination) == true { return }
+            if transferDraggedWindow?(snapshot, destination, measurement) == true { return }
+            measurement?.finish(.rejected)
             message = L10n.tr("This window belongs to another workspace or is not available on this desktop.")
             return
         }
         guard activeZones.contains(destination), !busy,
             !managementSuspended, !terminating, !demo, trusted
         else {
+            measurement?.finish(.rejected)
             message = L10n.tr("The window was not assigned. Wait for the current operation or resume SpaceTabs.")
             return
         }
@@ -111,23 +117,27 @@ extension AppModel {
         }
         titles[snapshot.id] = snapshot.label
         guard let source = tabs.zone(of: snapshot.id) else {
-            assign(snapshot.id, to: destination, duringDiscovery: true)
+            assign(snapshot.id, to: destination, duringDiscovery: true, drop: measurement)
             return
         }
         if source != destination {
-            move(snapshot.id, to: destination, duringDiscovery: true)
+            move(snapshot.id, to: destination, duringDiscovery: true, drop: measurement)
             return
         }
         let revision = userChoseWindow(in: destination)
-        perform(duringDiscovery: true) {
+        perform(duringDiscovery: true, drop: measurement) {
             try await self.windowManager.place(snapshot.id, frame: self.targetFrame(destination))
+            measurement?.finish(.accepted)
             self.tabs.select(snapshot.id, in: destination)
             self.activeZone = destination
             try await self.focus(snapshot.id, revision: revision)
         }
     }
 
-    func move(_ id: UUID, to destination: Zone, before other: UUID? = nil, duringDiscovery: Bool = false) {
+    func move(
+        _ id: UUID, to destination: Zone, before other: UUID? = nil, duringDiscovery: Bool = false,
+        drop: InteractionMeasurement? = nil
+    ) {
         guard activeZones.contains(destination), let source = tabs.zone(of: id), source != destination else { return }
         if demo {
             tabs.assign(id, to: destination)
@@ -136,7 +146,7 @@ extension AppModel {
         }
         suppressAutomaticAssignment(for: id)
         let revision = userChoseWindow(in: destination)
-        perform(duringDiscovery: duringDiscovery) {
+        perform(duringDiscovery: duringDiscovery, drop: drop) {
             var next = self.tabs
             next.assign(id, to: destination)
             next.reorder(id, in: destination, before: other)
@@ -144,6 +154,7 @@ extension AppModel {
             try await self.windowManager.move(
                 id, frame: self.targetFrame(destination),
                 sourceReplacement: replacement, sourceFrame: self.targetFrame(source))
+            drop?.finish(.accepted)
             self.tabs = next
             self.activeZone = destination
             try await self.focus(id, revision: revision)
