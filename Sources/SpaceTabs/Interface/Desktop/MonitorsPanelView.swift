@@ -34,9 +34,47 @@ struct ProfileChoice: Identifiable {
     let name: String
 }
 
+struct WorkspaceDraft: Codable, Equatable, Identifiable, Sendable {
+    let id: UUID
+    let display: String
+    let desktop: String
+    let monitorName: String
+    let number: Int
+    let portrait: Bool
+
+    init?(overview: DesktopOverview, display: String, desktop: String) {
+        guard let monitor = overview.monitors.first(where: { $0.id == display }),
+            monitor.unlinkedHere == nil,
+            let target = monitor.desktops?.first(where: { $0.id == desktop }),
+            target.workspace == nil, monitor.current == nil || target.isCurrent
+        else { return nil }
+        id = UUID()
+        self.display = display
+        self.desktop = desktop
+        monitorName = monitor.name
+        number = target.number
+        portrait = monitor.isPortrait
+    }
+
+    var initialTemplate: LayoutTemplate { portrait ? .twoRows : .twoColumns }
+
+    func record(name: String, template: LayoutTemplate, screenID: String) -> WorkspaceRecord? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= PreferenceLimits.profileNameCharacters else { return nil }
+        var record = WorkspaceRecord(
+            name: trimmed, displayID: display,
+            layout: PersistedLayout(ratio: template.defaultRatio, screenID: screenID, template: template))
+        record.desktopID = desktop
+        return record
+    }
+}
+
 enum DesktopAction: Codable, Equatable, Sendable {
     /// Nil uses the Default profile.
     case create(profile: UUID?)
+    case configure
+    case cancelDraft(UUID)
+    case createCustom(UUID, String, LayoutTemplate)
     case link(UUID)
     case show(UUID)
     case restore(UUID)
@@ -257,6 +295,8 @@ struct MonitorsSection: View {
             }
         } else {
             Menu {
+                Button(L10n.tr("New Workspace…")) { request(monitor, desktop, .configure) }
+                Divider()
                 Section(L10n.tr("Create with Profile")) {
                     profileItems(current: nil, owner: nil) { request(monitor, desktop, .create(profile: $0)) }
                 }

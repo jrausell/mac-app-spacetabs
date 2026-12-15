@@ -80,7 +80,7 @@ public struct PersistedLayout: Codable, Equatable, Sendable {
 extension PersistedLayout {
     public mutating func adapt(to destination: LayoutTemplate) {
         template = destination
-        guard destination == .twoColumns else { return }
+        guard !destination.zones.contains(.c) else { return }
         var selectedZones = Set<Zone>()
         // Give an existing A selection priority over C's former selection.
         let preferredA = tabs.first { $0.zone == .a && $0.selected }?.id

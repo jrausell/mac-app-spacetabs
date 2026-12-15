@@ -264,7 +264,7 @@ import Testing
             model.activeZone = previous
             for ratio in [0.2, 0.25, 0.8] {
                 model.ratio = ratio
-                #expect(model.selectedWindowsForPresentation == (template == .twoColumns ? [a, b] : [a, c, b]))
+                #expect(model.selectedWindowsForPresentation == (!template.zones.contains(.c) ? [a, b] : [a, c, b]))
                 #expect(model.tabs.selected == selections)
             }
         }

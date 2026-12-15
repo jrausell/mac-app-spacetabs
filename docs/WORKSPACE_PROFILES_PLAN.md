@@ -2,7 +2,9 @@
 
 Status: Community work in progress, requested on 2026-11-03. The contracts below describe the intended result; the progress note distinguishes implemented work from remaining requirements.
 
-Implementation progress (2026-11-05): the two-monitor desktop anchor probe passed. Unavailable assignments and manual pending-app recovery are implemented. The source now adds a workspace registry, separate models and controls, shared AX/catalog services, ownership reservations, workspace-scoped Settings commands, and explicit opening per monitor/current native desktop. The legacy session is copied into a versioned `workspaces.json` manifest. Later restarts require explicit desktop rebinding. Automated isolation/migration/ownership tests pass; concurrent-monitor and real native-desktop acceptance of the integrated app remain pending. Portrait layouts, zone closure, document-specific recreation, and automatic persistent desktop association remain unfinished.
+Update (2026-12-15) — The menu bar and Settings now share monitor cards. New Workspace opens a named layout form. Two Rows and Three Rows are available, and Control + right-drag can transfer one managed window between visible workspaces. The split-row variants below remain proposals. See the [monitor guide](MONITORS.md) for current controls and [Testing](TESTING.md) for desktop checks.
+
+Historical progress (2026-11-05): the two-monitor desktop anchor probe passed. Unavailable assignments and manual pending-app recovery are implemented. The source now adds a workspace registry, separate models and controls, shared AX/catalog services, ownership reservations, workspace-scoped Settings commands, and explicit opening per monitor/current native desktop. The legacy session is copied into a versioned `workspaces.json` manifest. Later restarts require explicit desktop rebinding. Automated isolation/migration/ownership tests pass; concurrent-monitor and real native-desktop acceptance of the integrated app remain pending. Portrait layouts, zone closure, document-specific recreation, and automatic persistent desktop association remain unfinished.
 
 The agreed next model for monitors, desktops, workspaces, and profiles is in [Workspace model](WORKSPACE_MODEL.md).
 
@@ -127,8 +129,9 @@ These are geometry templates, separate from visual color themes. Defaults divide
 | Template | Arrangement | Default split |
 | --- | --- | --- |
 | Two Rows | A above B | 50% / 50% height |
-| Split Top Row | A and C side by side above full-width B | Rows 50% / 50%; A/C 50% / 50% width |
-| Split Bottom Row | Full-width B above side-by-side A and C | Rows 50% / 50%; A/C 50% / 50% width |
+| Three Rows | A above B above C | Equal thirds |
+| Split Top Row (proposed) | A and C side by side above full-width B | Rows 50% / 50%; A/C 50% / 50% width |
+| Split Bottom Row (proposed) | Full-width B above side-by-side A and C | Rows 50% / 50%; A/C 50% / 50% width |
 
 The two split variants provide the requested full row plus divided row without forcing a preferred orientation. B remains the main zone and the final restore focus. Recommend Two Rows for a newly configured portrait display; do not silently rotate or change an existing saved layout.
 

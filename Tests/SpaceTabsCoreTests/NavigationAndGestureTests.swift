@@ -46,6 +46,15 @@ import Testing
             visibleFrame: .init(x: -1600, y: -200, width: 1600, height: 1000), ratio: template.defaultRatio,
             reserveHeader: false, template: template
         ).mapValues(\.content)
+        if template.isStacked {
+            #expect(LayoutNavigation.neighbor(from: .a, direction: .down, zones: zones) == .b)
+            #expect(LayoutNavigation.neighbor(from: .b, direction: .up, zones: zones) == .a)
+            #expect(
+                LayoutNavigation.neighbor(from: .b, direction: .down, zones: zones)
+                    == (template == .threeRows ? .c : nil))
+            #expect(LayoutNavigation.neighbor(from: .a, direction: .right, zones: zones) == nil)
+            continue
+        }
         let towardB: NavigationDirection = template == .splitRight ? .left : .right
         let awayFromB: NavigationDirection = template == .splitRight ? .right : .left
         #expect(LayoutNavigation.neighbor(from: .a, direction: towardB, zones: zones) == .b)

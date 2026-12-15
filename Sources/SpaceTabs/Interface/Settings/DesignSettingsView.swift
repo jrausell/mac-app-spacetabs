@@ -12,13 +12,26 @@ struct LayoutTemplatePreview: View {
         GeometryReader { proxy in
             let width = max(0, proxy.size.width - 4)
             let height = proxy.size.height
-            HStack(spacing: 4) {
-                if template == .splitRight {
-                    zone(.b).frame(width: width * ratio)
-                    secondaryZones(height: height)
-                } else {
-                    secondaryZones(height: height).frame(width: width * ratio)
-                    zone(.b)
+            if template.isStacked {
+                let usable = max(0, height - (template == .threeRows ? 8 : 4))
+                VStack(spacing: 4) {
+                    zone(.a).frame(height: usable * ratio)
+                    if template == .threeRows {
+                        zone(.b).frame(height: usable * (1 - ratio) * rowRatio)
+                        zone(.c)
+                    } else {
+                        zone(.b)
+                    }
+                }
+            } else {
+                HStack(spacing: 4) {
+                    if template == .splitRight {
+                        zone(.b).frame(width: width * ratio)
+                        secondaryZones(height: height)
+                    } else {
+                        secondaryZones(height: height).frame(width: width * ratio)
+                        zone(.b)
+                    }
                 }
             }
         }.accessibilityLabel(template.title)
@@ -63,7 +76,7 @@ struct DesignSettingsView: View {
         }.padding(16)
     }
     private var templates: some View {
-        HStack(alignment: .top, spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 185), spacing: 14)], spacing: 14) {
             ForEach(LayoutTemplate.allCases) { template in
                 Button {
                     model.changeTemplate(template)
@@ -103,30 +116,49 @@ struct DesignSettingsView: View {
                 }.disabled(model.workspaceID != nil).onChange(of: model.selectedScreenID) {
                     model.layoutPreferenceChanged()
                 }
-                HStack {
-                    Text(L10n.tr("Left \(Int(model.ratio * 100)) %")).monospacedDigit().frame(
-                        width: 115, alignment: .leading)
-                    Slider(value: $model.ratio, in: 0.2...0.8)
-                        .onChange(of: model.ratio) { model.layoutPreferenceChanged() }
-                    Text(L10n.tr("Right \(100 - Int(model.ratio * 100)) %")).monospacedDigit().frame(
-                        width: 65, alignment: .trailing)
-                }
-                if model.layoutTemplate != .twoColumns {
+                if model.layoutTemplate.isStacked {
+                    let top = Int((model.ratio * 100).rounded())
                     HStack {
-                        Text(L10n.tr("A above \(Int(model.rowRatio * 100)) %")).monospacedDigit().frame(
+                        Text(L10n.tr("Top \(top)% · Bottom \(100 - top)%")).monospacedDigit()
+                        Slider(value: $model.ratio, in: 0.2...0.8)
+                            .onChange(of: model.ratio) { model.layoutPreferenceChanged() }
+                    }
+                    if model.layoutTemplate == .threeRows {
+                        let middle = Int((model.rowRatio * 100).rounded())
+                        HStack {
+                            Text(L10n.tr("Remaining height: B \(middle)% · C \(100 - middle)%")).monospacedDigit()
+                            Slider(value: $model.rowRatio, in: 0.25...0.75)
+                                .onChange(of: model.rowRatio) { model.layoutPreferenceChanged() }
+                        }
+                    }
+                    Text(L10n.tr("Drag to resize rows. Double-click to reset.")).font(.caption).foregroundStyle(
+                        .secondary)
+                } else {
+                    HStack {
+                        Text(L10n.tr("Left \(Int(model.ratio * 100)) %")).monospacedDigit().frame(
                             width: 115, alignment: .leading)
-                        Slider(value: $model.rowRatio, in: 0.25...0.75)
-                            .onChange(of: model.rowRatio) { model.layoutPreferenceChanged() }
-                        Text(L10n.tr("C \(100 - Int(model.rowRatio * 100)) %")).monospacedDigit().frame(
+                        Slider(value: $model.ratio, in: 0.2...0.8)
+                            .onChange(of: model.ratio) { model.layoutPreferenceChanged() }
+                        Text(L10n.tr("Right \(100 - Int(model.ratio * 100)) %")).monospacedDigit().frame(
                             width: 65, alignment: .trailing)
                     }
-                }
-                Text(
-                    L10n.tr(
-                        "You can also drag the horizontal and vertical arrow handles when the tab bars are visible. Each column has a minimum width of 20%."
+                    if model.layoutTemplate != .twoColumns {
+                        HStack {
+                            Text(L10n.tr("A above \(Int(model.rowRatio * 100)) %")).monospacedDigit().frame(
+                                width: 115, alignment: .leading)
+                            Slider(value: $model.rowRatio, in: 0.25...0.75)
+                                .onChange(of: model.rowRatio) { model.layoutPreferenceChanged() }
+                            Text(L10n.tr("C \(100 - Int(model.rowRatio * 100)) %")).monospacedDigit().frame(
+                                width: 65, alignment: .trailing)
+                        }
+                    }
+                    Text(
+                        L10n.tr(
+                            "You can also drag the horizontal and vertical arrow handles when the tab bars are visible. Each column has a minimum width of 20%."
+                        )
                     )
-                )
-                .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary)
+                }
             }.padding(10)
         }.disabled(model.busy || model.scanning || model.terminating)
     }

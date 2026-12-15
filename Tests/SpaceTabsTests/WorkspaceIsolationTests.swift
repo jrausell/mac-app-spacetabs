@@ -174,3 +174,81 @@ import Testing
     #expect(coordinator.selected.workspaceSummaries.allSatisfy { $0.isOpen && !$0.isHere })
     #expect(coordinator.models.allSatisfy { $0.operationTask == nil })
 }
+
+@MainActor @Test func explicitDragMovesOnlyOneBrowserWindowAndPreservesReleaseState() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("DragTransfer-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = WorkspaceStore(url: folder.appendingPathComponent("workspaces.json"))
+    let left = WorkspaceRecord(name: "Work", displayID: "one")
+    let right = WorkspaceRecord(
+        name: "Music", displayID: "two", layout: PersistedLayout(ratio: 0.5, template: .twoRows))
+    try store.save(WorkspaceDocument(records: [left, right]))
+    let coordinator = WorkspaceCoordinator(discovery: AppModel(), store: store)
+    coordinator.start()
+    defer { coordinator.stop() }
+    let source = try #require(coordinator.runtimes[left.id])
+    let target = try #require(coordinator.runtimes[right.id])
+    let original = OriginalWindowState(frame: CGRect(x: 80, y: 20, width: 900, height: 700), minimized: false)
+    let moved = OriginalWindowState(frame: CGRect(x: -1000, y: 400, width: 800, height: 600), minimized: false)
+    let windows = [UInt32(30), 31].map {
+        WindowSnapshot(
+            id: UUID(), pid: 123, appName: "Browser",
+            identity: WindowIdentity(bundleID: "test.browser", title: "Same page"), state: moved, windowNumber: $0)
+    }
+    for runtime in [source, target] {
+        runtime.anchor = FakeWorkspaceAnchor()
+        runtime.model.workspaceDesktopAvailable = true
+        runtime.model.windows = windows
+    }
+    let dragged = windows[1]
+    for window in windows {
+        source.model.tabs.assign(window.id, to: .b)
+        source.model.originals[window.id] = original
+    }
+    try source.model.checkpoint(tabs: source.model.tabs, originals: source.model.originals)
+    let before = try store.load()
+    var placed = false
+    var undone = false
+    func attempt() async throws {
+        try await coordinator.transfer(
+            dragged, from: source, to: target, zone: .b,
+            place: {
+                placed = true
+                #expect(!target.model.eligibleWindow(dragged))
+            }, undo: { undone = true })
+    }
+    source.model.paused = true
+    await #expect(throws: CancellationError.self) { try await attempt() }
+    #expect(!placed && !undone)
+    source.model.paused = false
+    await #expect(throws: ConfigurationError.self) {
+        try await coordinator.transfer(
+            dragged, from: source, to: target, zone: .b,
+            place: {
+                throw ConfigurationError("Placement rejected")
+            }, undo: { undone = true })
+    }
+    #expect(!undone && !source.model.busy)
+    #expect(try store.load() == before)
+    // Reject the combined write after placement without changing the saved document.
+    let backup = folder.appendingPathComponent("backup.json")
+    try FileManager.default.moveItem(at: store.url, to: backup)
+    try FileManager.default.createDirectory(at: store.url, withIntermediateDirectories: false)
+    await #expect(throws: (any Error).self) { try await attempt() }
+    #expect(placed && undone)
+    #expect(source.model.originals[dragged.id] == original && target.model.originals.isEmpty)
+    #expect(source.reserved.contains(dragged.id) && target.reserved.isEmpty)
+    try FileManager.default.removeItem(at: store.url)
+    try FileManager.default.moveItem(at: backup, to: store.url)
+    undone = false
+    try await attempt()
+    #expect(!undone)
+    #expect(source.model.tabs.selected[.b] == windows[0].id)
+    #expect(target.model.tabs.selected[.b] == dragged.id)
+    #expect(source.model.originals[dragged.id] == nil && target.model.originals[dragged.id] == original)
+    #expect(!source.model.eligibleWindow(dragged) && target.model.eligibleWindow(dragged))
+    let saved = try #require(try store.load())
+    #expect(saved.records[0].layout.tabs.map(\.id) == [windows[0].id])
+    #expect(saved.records[1].layout.tabs.map(\.id) == [dragged.id])
+    #expect(saved.records[1].layout.tabs.first?.original == original)
+}

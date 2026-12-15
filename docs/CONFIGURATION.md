@@ -4,6 +4,7 @@ SpaceTabs stores user data under:
 
 ```text
 ~/Library/Application Support/SpaceTabs/
+  workspaces.json
   layout.json
   preferences.json
   applications.json
@@ -15,7 +16,8 @@ These files are local data. They are not scripts, shell commands, or app-launch 
 
 | File | Owner | Contents |
 | --- | --- | --- |
-| `layout.json` | `PersistenceStore` / `PersistedLayout` | Current template, proportions, display, appearance, app rules, and saved window tabs. |
+| `workspaces.json` | `WorkspaceStore` / `WorkspaceDocument` | Workspace names, desktop links, display IDs, profile references, layouts, zone names, and saved tabs. |
+| `layout.json` | `PersistenceStore` / `PersistedLayout` | Legacy session copied on first migration. |
 | `preferences.json` | `UserPreferencesStore` / `UserPreferences` | Shortcuts, optional zone names, profiles, display-profile links, the right-drag preference, and app language. |
 | `applications.json` | `ApplicationCatalog` | Extra `.app` paths selected by the user. |
 
@@ -37,7 +39,9 @@ This is a defensive local-data boundary, not a claim that every process running 
 
 ## Compatibility rules
 
-`PersistedLayout.version` is currently 1. Older data supplies defaults for fields added later. Template values such as `twoColumns`, `splitLeft`, and `splitRight` are stored values, not UI labels. Do not translate or rename them during UI work.
+`PersistedLayout.version` is currently 1. Older data supplies defaults for fields added later. Template values such as `twoColumns`, `splitLeft`, `splitRight`, `twoRows`, and `threeRows` are stored values, not UI labels. Do not translate or rename them during UI work.
+
+For stacked layouts, `ratio` is the top row’s share of usable height. With three rows, `rowRatio` splits the remaining height between B and C.
 
 Saved tabs have stable UUIDs and window identities. Sessions also save an optional public macOS window number. It takes priority over page titles and document URLs only when the app PID and launch date still match. This lets a browser window survive changing or closing its active page while several browser windows are open. If that numbered window has closed, a different window showing the old page is not substituted.
 
@@ -55,7 +59,7 @@ Discovery associates Accessibility windows with window numbers only when their p
 
 `TabAppearance.revealAllBarsOnClick` defaults to true, including when decoding older layouts and profiles. **Show all tab bars when clicking a tab or group** controls this under Tab Bar Visibility. A left click anywhere in a bar uses the same temporary reveal as Show Tabs. The option also covers native app-tab buttons without replacing their click or drag handling. Turning it off leaves the Show Tabs command available. Clicks on external windows or resize handles do not trigger this reveal.
 
-Profiles store layout preferences, window identities, selections, and app rules. They exclude release/recovery frames and old process identities. The standalone legacy resolver keeps unlisted managed windows; workspace profile opening instead starts with that profile’s own saved assignments. C folds into A when switching to two columns.
+Profiles store layout preferences, window identities, selections, and app rules. They exclude release/recovery frames and old process identities. Creating with a named profile starts with its saved assignments. Applying a profile in an open workspace changes that workspace in place. Switching to Two Columns or Two Rows folds C into A.
 
 `WorkspaceProfile.openAssignedApps` defaults to false for new and older profiles. Its checkbox in Settings → Profiles controls opening closed assigned apps on a manual Apply, menu selection, or quick-switcher profile selection. Automatic startup/display links never launch apps. The typed `profileOpenApps` command updates the preference in the manager; `SettingsState.preferences` mirrors it to Settings. Replacing a saved profile preserves its launch choice.
 
@@ -101,7 +105,7 @@ Avoid committing real user data as fixtures. Tests should use temporary director
 
 `~/Library/Application Support/SpaceTabs/workspaces.json` is the version-1 authoritative session document for workspace instances. Each record contains a UUID, name, optional named-profile UUID, physical display UUID, `PersistedLayout`, and zone names. Records are bounded to 16; IDs and non-null profile associations must be unique. Every embedded layout and metadata field is validated before load/save. The shared private atomic helper enforces ownership, symlink rejection, and the total 2 MiB limit. A failed or unsupported registry does not fall back to overwriting the legacy layout.
 
-First migration copies `layout.json` into one Main workspace and preserves the legacy file and preferences. Later restarts load each workspace's slots independently but keep the desktop each workspace was linked to (`desktopID`, from macOS's desktop list) and open only after the user chooses Open on that desktop. Anchor window numbers are not persisted. Each workspace checkpoint updates only its own record; global preferences propagate between models while preserving per-workspace zone names. Display-setup links stay on disk but do not automatically replace workspace instances.
+First migration copies `layout.json` into one Main workspace and preserves the legacy file and preferences. Later restarts load each workspace's slots independently but keep the desktop each workspace was linked to (`desktopID`, from macOS's desktop list) and open only after the user chooses Open on that desktop. Anchor window numbers are not persisted. A routine checkpoint updates one workspace. An explicit cross-workspace transfer writes both records together and carries the original release state to the destination. The new workspace form keeps its draft in memory until Create succeeds. Cancel discards it. Global preferences propagate between models while preserving per-workspace zone names. Display-setup links stay on disk but do not automatically replace workspace instances.
 
 
 ## Ephemeral desktop menu snapshot

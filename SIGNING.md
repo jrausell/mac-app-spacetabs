@@ -8,7 +8,7 @@ SpaceTabs uses stable bundle IDs:
 - Settings helper: `dev.spacetabs.mac.settings`
 - Finder extension: `dev.spacetabs.mac.finder`
 
-The helper has a separate Dock identity. It does not request Accessibility access or register itself at login; the main app owns those operations.
+The helper has its own signing identity requirement and runs without a separate Dock entry. It does not request Accessibility access or register itself at login; the main app owns those operations.
 
 ## Configure your own development identity
 

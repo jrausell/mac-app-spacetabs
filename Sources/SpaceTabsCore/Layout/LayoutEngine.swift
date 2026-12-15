@@ -82,6 +82,11 @@ public struct LayoutEngine: Sendable {
         let secondary = ZoneLayoutTree.split(.vertical, fraction: rows, gap: 0, .group(.a), .group(.c))
         let tree: ZoneLayoutTree =
             switch template {
+            case .twoRows: .split(.vertical, fraction: fraction, gap: 0, .group(.a), .group(.b))
+            case .threeRows:
+                .split(
+                    .vertical, fraction: fraction, gap: 0, .group(.a),
+                    .split(.vertical, fraction: rows, gap: 0, .group(.b), .group(.c)))
             case .twoColumns: .split(.horizontal, fraction: fraction, gap: gap, .group(.a), .group(.b))
             case .splitLeft: .split(.horizontal, fraction: fraction, gap: gap, secondary, .group(.b))
             case .splitRight: .split(.horizontal, fraction: fraction, gap: gap, .group(.b), secondary)
@@ -96,6 +101,18 @@ public struct LayoutEngine: Sendable {
     /// Shorten the headers around it so it never covers their + buttons.
     public func columnHeaders(for zones: [Zone: ZoneGeometry], handleWidth: CGFloat = 32) -> ColumnHeaders? {
         guard let a = zones[.a]?.bar, let b = zones[.b]?.bar else { return nil }
+        if a.minX == b.minX {
+            var bars = zones.mapValues(\.bar)
+            func reserve(_ bar: CGRect, for zone: Zone) -> CGRect {
+                bars[zone] = CGRect(
+                    x: bar.minX + handleWidth + 4, y: bar.minY,
+                    width: max(0, bar.width - handleWidth - 4), height: bar.height)
+                return CGRect(x: bar.minX, y: bar.minY, width: handleWidth, height: bar.height)
+            }
+            let handle = reserve(b, for: .b)
+            let lower = zones[.c].map { reserve($0.bar, for: .c) }
+            return ColumnHeaders(bars: bars, handle: handle, rowHandle: lower)
+        }
         let reversed = b.minX < a.minX
         let leftBar = reversed ? b : a
         let rightBar = reversed ? a : b

@@ -68,6 +68,18 @@ import SwiftUI
         window.center()
         self.window = window
         showWindow()
+        // A newly launched accessory can be visible without keyboard focus.
+        // Ask Launch Services once after launch, while the same user action is current.
+        let previousApp = NSWorkspace.shared.frontmostApplication
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.presentation.isOpen, !NSApp.isActive, !NSApp.isHidden,
+                self.window?.isMiniaturized == false,
+                NSWorkspace.shared.frontmostApplication == previousApp
+            else { return }
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in }
+        }
         let path = arguments[index + 1]
         connectionTask = Task {
             do { try await remote.connect(path: path) } catch is CancellationError {} catch {
@@ -99,9 +111,14 @@ import SwiftUI
     func windowWillClose(_ notification: Notification) { presentation.closed() }
     @objc private func showWindow() { presentation.show() }
     private func presentWindow() {
+        guard let window else { return }
+        if NSApp.isHidden { NSApp.unhideWithoutActivation() }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        // The status panel leaves the previous app active. Make Settings visible
+        // immediately, even when macOS defers activation of the accessory app.
+        window.makeKeyAndOrderFront(nil)
+        if !NSApp.isActive { window.orderFrontRegardless() }
         NSApp.activate()
-        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
-        window?.makeKeyAndOrderFront(nil)
     }
     private func installMenu() {
         let menu = NSMenu()

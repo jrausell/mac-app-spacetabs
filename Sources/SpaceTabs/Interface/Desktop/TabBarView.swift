@@ -208,14 +208,15 @@ struct ColumnResizeGuide: View {
     var body: some View {
         let _ = localization.language
         let fraction = model.columnResizePreview ?? (model.resizingRows ? model.rowRatio : model.ratio)
+        let vertical = model.resizingRows || model.layoutTemplate.isStacked
         let first = Int((fraction * 100).rounded())
         let palette = model.tabAppearance.palette(systemIsDark: systemScheme == .dark)
         let accent = Color(tabColor: model.tabAppearance.accent(for: .a, systemIsDark: systemScheme == .dark))
         ZStack {
             Rectangle().fill(accent.opacity(0.9))
-                .frame(width: model.resizingRows ? nil : 4, height: model.resizingRows ? 4 : nil)
+                .frame(width: vertical ? nil : 4, height: vertical ? 4 : nil)
             Text(
-                model.resizingRows
+                vertical
                     ? L10n.tr("Top \(first)% · Bottom \(100 - first)%")
                     : L10n.tr("Left \(first)% · Right \(100 - first)%")
             )

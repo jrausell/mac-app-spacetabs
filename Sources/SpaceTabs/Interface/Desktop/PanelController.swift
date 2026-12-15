@@ -250,6 +250,7 @@ final class PanelController {
         }
         if let divider {
             resizeHandle?.refreshLocalization()
+            if let resizeHandle { divider.invalidateCursorRects(for: resizeHandle) }
             resizeHandle?.needsDisplay = true
             present(divider, frame: headers.handle, visible: enabled && visibility.isVisible, animated: true)
         }
@@ -282,7 +283,7 @@ final class PanelController {
             }
             let center = model.layoutTemplate == .splitRight ? previewLeft.content.minX : previewLeft.content.maxX
             let frame: CGRect
-            if model.resizingRows, let lower = preview[.c] {
+            if model.resizingRows || model.layoutTemplate.isStacked, let lower = preview[model.resizingRows ? .c : .b] {
                 frame = CGRect(x: lower.bar.minX, y: lower.bar.maxY - 18, width: lower.bar.width, height: 36)
             } else {
                 frame = CGRect(

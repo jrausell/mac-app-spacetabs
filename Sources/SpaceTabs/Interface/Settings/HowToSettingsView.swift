@@ -67,7 +67,7 @@ struct HowToSettingsView: View {
                         VStack(spacing: 8) {
                             WorkspaceSketch(kind: .portrait, caption: L10n.tr("BenQ · Music & browsing")).frame(
                                 width: 185, height: 310)
-                            Label(L10n.tr("Two-row layout: planned"), systemImage: "clock").font(.caption)
+                            Label(L10n.tr("Two Rows"), systemImage: "rectangle.split.1x2").font(.caption)
                                 .foregroundStyle(.orange)
                         }
                     }
@@ -77,7 +77,7 @@ struct HowToSettingsView: View {
                         ))
                     Text(
                         L10n.tr(
-                            "The portrait sketch shows the requested future layout: Spotify above a second Chrome window. Two Rows is not available in Design yet; the current templates use columns."
+                            "Choose Two Rows for Spotify above Chrome, or Three Rows for a third app."
                         )
                     )
                     .font(.callout).foregroundStyle(.secondary)

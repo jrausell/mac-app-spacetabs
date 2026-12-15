@@ -147,3 +147,44 @@ import Testing
     }
     #expect(LayoutTemplate.splitRight.defaultRatio == 0.75)
 }
+
+@Test func portraitRowsTileTheWholeDisplayAndKeepHandlesOffTabs() throws {
+    let frame = CGRect(x: -1080, y: -300, width: 1080, height: 1920)
+    let engine = LayoutEngine()
+    for template in [LayoutTemplate.twoRows, .threeRows] {
+        let zones = engine.geometry(
+            visibleFrame: frame, ratio: template.defaultRatio, reserveHeader: false, template: template)
+        let headers = try #require(engine.columnHeaders(for: zones))
+        var top = frame.maxY
+        for zone in template.zones {
+            let item = try #require(zones[zone])
+            #expect(item.content.maxY == top)
+            #expect(item.content.width == frame.width)
+            #expect(item.content.height == (template == .twoRows ? 960 : 640))
+            top = item.content.minY
+            let bar = try #require(headers.bars[zone])
+            #expect(!bar.intersects(headers.handle))
+            if let handle = headers.rowHandle { #expect(!bar.intersects(handle)) }
+        }
+        #expect(top == frame.minY)
+        #expect(headers.handle.maxY == zones[.b]?.bar.maxY)
+        #expect((headers.rowHandle != nil) == (template == .threeRows))
+    }
+    let resized = engine.geometry(visibleFrame: frame, ratio: 0.5, template: .threeRows, rowRatio: 0.25)
+    #expect(resized[.b]?.bar.maxY == frame.maxY - 960)
+    #expect(resized[.c]?.bar.maxY == frame.maxY - 1200)
+    for item in resized.values { #expect(item.content.maxY == item.bar.minY - 4) }
+}
+
+@Test func twoRowsRetainsTheSelectedTabWhenMergingCIntoA() {
+    var tabs = TabManager()
+    let a = UUID()
+    let b = UUID()
+    let c = UUID()
+    tabs.assign(a, to: .a)
+    tabs.assign(b, to: .b)
+    tabs.assign(c, to: .c)
+    tabs.adapt(to: .twoRows)
+    #expect(tabs.selected[.a] == a && tabs.selected[.b] == b)
+    #expect(tabs.zone(of: c) == .a)
+}

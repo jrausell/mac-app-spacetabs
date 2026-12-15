@@ -12,6 +12,7 @@ final class AppModel {
     var settingsShowsApplications = true
     var howToRequest = 0
     var workspacesRequest = 0
+    var workspaceDraft: WorkspaceDraft?
     var preferences = UserPreferences() {
         didSet {
             if oldValue.language != preferences.language { L10n.configure(preferences.language) }
@@ -64,6 +65,7 @@ final class AppModel {
     @ObservationIgnored var profileOpening: ((UUID) -> Void)?
     @ObservationIgnored var profileSaved: ((UUID) -> Void)?
     @ObservationIgnored var workspaceCommand: ((SettingsCommand) -> Void)?
+    @ObservationIgnored var transferDraggedWindow: ((WindowSnapshot, Zone) -> Bool)?
     @ObservationIgnored var windowIsEligible: ((WindowSnapshot) -> Bool)?
     @ObservationIgnored weak var discoveryOwner: AppModel?
     @ObservationIgnored var discoveryBundles: (() -> Set<String>)?

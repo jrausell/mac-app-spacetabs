@@ -8,7 +8,7 @@ On the maintainer's macOS 15.7.7 setup, Desktop metadata reports `isUbiquitousIt
 
 This matches the [Finder Sync limitation documented by GitFinder's developer](https://gitfinder.com/support) for locations managed by file providers. The contextual menu is **not working on this iCloud Desktop**. Do not present extension enablement, signature verification, or successful startup as proof that it works there. A local-folder comparison was inconclusive because another window obscured the test window; it does not establish local Desktop acceptance.
 
-Settings now reports an iCloud-managed Desktop, when the public metadata is available, and points to **SpaceTabs → Workspaces** for Open here, Show, and Restore. An unknown metadata result is retained as unknown. No cloud sync setting, account, file-provider domain, or Desktop content is changed. Enabling/disabling the extension remains under the user's control. Desktop sync status is checked off the main actor at startup and when Settings opens; it is mirrored over Settings IPC and is not persisted.
+Settings now reports an iCloud-managed Desktop, when the public metadata is available, and offers a fallback through SpaceTabs. Use the menu bar monitor cards or **Settings → Monitors and Desktops** for Open, Show, and Restore Layout. An unknown metadata result is retained as unknown. No cloud sync setting, account, file-provider domain, or Desktop content is changed. Enabling/disabling the extension remains under the user's control. Desktop sync status is checked off the main actor at startup and when Settings opens; it is mirrored over Settings IPC and is not persisted.
 
 ## Enable and use
 

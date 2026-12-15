@@ -94,6 +94,7 @@ extension AppModel {
 
     func assignDraggedWindow(_ snapshot: WindowSnapshot, to destination: Zone) {
         guard eligibleWindow(snapshot) else {
+            if transferDraggedWindow?(snapshot, destination) == true { return }
             message = L10n.tr("This window belongs to another workspace or is not available on this desktop.")
             return
         }

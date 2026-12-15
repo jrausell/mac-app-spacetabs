@@ -1,6 +1,8 @@
 # Workspace model
 
-Status: Agreed design, not implemented. Defined with the maintainer on 2026-11-24. It replaces the workspace and profile terms in [Persistent profiles across monitors and desktops](WORKSPACE_PROFILES_PLAN.md) once implemented. [Architecture](ARCHITECTURE.md) still describes current behavior.
+Status: Partially implemented. The monitor cards, desktop links, custom workspace form and portrait rows are available. An editable protected Default profile, sharing one named profile across workspaces, independent size overrides for each workspace/profile pair and per-profile themes remain design goals. See the [monitor guide](MONITORS.md) for current behavior.
+
+Defined with the maintainer on 2026-11-24. It replaces the workspace and profile terms in [Persistent profiles across monitors and desktops](WORKSPACE_PROFILES_PLAN.md) once implemented. [Architecture](ARCHITECTURE.md) still describes current behavior.
 
 ## Terms
 
@@ -38,7 +40,7 @@ Observed on macOS 15 (2026-11-24):
 - The main display appears as `Display Identifier = Main` instead of its UUID. Other monitors use their display UUID. Entries for disconnected monitors remain with no desktops and are ignored.
 - `Current Space` and the per-desktop window lists in `Space Properties` were **stale**: switching desktops or moving a window did not rewrite the file. SpaceTabs uses neither.
 
-If the file is missing or unreadable, or its format is not recognized, the panel falls back to the current behavior: open a workspace on the current desktop without a desktop list.
+If the file is missing or unreadable, or its format is not recognized, the panel reports that the desktop list is unavailable for that monitor.
 
 ## Persistence
 

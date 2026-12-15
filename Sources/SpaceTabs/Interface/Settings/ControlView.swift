@@ -160,7 +160,11 @@ struct ControlView: View {
                         .regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                 }
             }
-            .onAppear { showRequestedGuide() }
+            .onAppear {
+                showRequestedGuide()
+                showRequestedWorkspaces()
+            }
+            .onChange(of: model.workspaceDraft?.id) { if model.workspaceDraft != nil { section = .workspaces } }
             .onChange(of: model.howToRequest) { showRequestedGuide() }
             .onChange(of: model.workspacesRequest) { showRequestedWorkspaces() }
             .onChange(of: model.workspaceID) { showRequestedGuide() }

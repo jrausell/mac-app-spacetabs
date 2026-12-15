@@ -35,7 +35,7 @@ public struct TabManager: Codable, Equatable, Sendable {
 
     /// Preserve A's selection when folding the lower left group into A.
     public mutating func adapt(to template: LayoutTemplate) {
-        guard template == .twoColumns else { return }
+        guard !template.zones.contains(.c) else { return }
         let selection = selected[.a] ?? selected[.c]
         for id in windows[.c, default: []] { assign(id, to: .a) }
         if let selection { select(selection, in: .a) }

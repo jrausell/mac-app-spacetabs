@@ -584,9 +584,7 @@
 "Keep Work on the main monitor and create another workspace on the BenQ." = "Keep Work on the main monitor and create another workspace on the BenQ.";
 "Main · Work" = "Main · Work";
 "BenQ · Music & browsing" = "BenQ · Music & browsing";
-"Two-row layout: planned" = "Two-row layout: planned";
 "The BenQ gets its own workspace. You may save a second profile, such as Music & browsing. Work does not currently contain several monitors or a rule that automatically detects a vertical BenQ." = "The BenQ gets its own workspace. You may save a second profile, such as Music & browsing. Work does not currently contain several monitors or a rule that automatically detects a vertical BenQ.";
-"The portrait sketch shows the requested future layout: Spotify above a second Chrome window. Two Rows is not available in Design yet; the current templates use columns." = "The portrait sketch shows the requested future layout: Spotify above a second Chrome window. Two Rows is not available in Design yet; the current templates use columns.";
 "From the menu bar, create a workspace on the BenQ." = "From the menu bar, create a workspace on the BenQ.";
 "Assign separate windows there; optionally save its own profile." = "Assign separate windows there; optionally save its own profile.";
 "A window belongs to one open workspace. Use a second Chrome window for the BenQ." = "A window belongs to one open workspace. Use a second Chrome window for the BenQ.";
@@ -668,3 +666,15 @@
 "{0} — used by “{1}”" = "{0} — used by “{1}”";
 "“{0}” is already used by “{1}”." = "“{0}” is already used by “{1}”.";
 "“{0}” is open on this monitor. Which desktop is it on?" = "“{0}” is open on this monitor. Which desktop is it on?";
+"New Workspace…" = "New Workspace…";
+"Two Rows" = "Two Rows";
+"Three Rows" = "Three Rows";
+"Resize rows" = "Resize rows";
+"Drag to resize rows. Double-click to reset." = "Drag to resize rows. Double-click to reset.";
+"The desktop changed. Choose an empty desktop again." = "The desktop changed. Choose an empty desktop again.";
+"{0} · Desktop {1}" = "{0} · Desktop {1}";
+"Two equal rows · 50% / 50%" = "Two equal rows · 50% / 50%";
+"Three equal rows" = "Three equal rows";
+"Adjust the sizes in Design. You can save this workspace as a new profile in Profiles." = "Adjust the sizes in Design. You can save this workspace as a new profile in Profiles.";
+"Remaining height: B {0}% · C {1}%" = "Remaining height: B {0}% · C {1}%";
+"Choose Two Rows for Spotify above Chrome, or Three Rows for a third app." = "Choose Two Rows for Spotify above Chrome, or Three Rows for a third app.";

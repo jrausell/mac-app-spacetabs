@@ -7,6 +7,7 @@ import SpaceTabsCore
 final class ColumnResizeHandleView: NSView {
     private weak var model: AppModel?
     private let rows: Bool
+    private var vertical: Bool { rows || model?.layoutTemplate.isStacked == true }
     private struct Drag {
         let initialRatio: Double
         let initialMouseX: CGFloat
@@ -25,6 +26,12 @@ final class ColumnResizeHandleView: NSView {
         refreshLocalization()
     }
     func refreshLocalization() {
+        if model?.layoutTemplate.isStacked == true {
+            toolTip = L10n.tr("Drag to resize rows. Double-click to reset.")
+            setAccessibilityElement(true)
+            setAccessibilityLabel(L10n.tr("Resize rows"))
+            return
+        }
         toolTip =
             rows
             ? L10n.tr("DRAG to resize rows A/C · Double-click: 50/50")
@@ -36,7 +43,7 @@ final class ColumnResizeHandleView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func resetCursorRects() { addCursorRect(bounds, cursor: rows ? .resizeUpDown : .resizeLeftRight) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: vertical ? .resizeUpDown : .resizeLeftRight) }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
@@ -75,7 +82,7 @@ final class ColumnResizeHandleView: NSView {
         defer { NSGraphicsContext.restoreGraphicsState() }
         let transform = NSAffineTransform()
         transform.translateX(by: bounds.midX, yBy: bounds.midY)
-        if rows { transform.rotate(byDegrees: 90) }
+        if vertical { transform.rotate(byDegrees: 90) }
         transform.concat()
         // Rotate the same stroked arrow so both controls have identical weight.
         let arrow = NSBezierPath()
@@ -106,18 +113,20 @@ final class ColumnResizeHandleView: NSView {
         let frame = model.layoutVisibleFrame(on: screen)
         let initial = rows ? model.rowRatio : model.ratio
         drag = Drag(
-            initialRatio: initial, initialMouseX: rows ? mouse.y : mouse.x,
-            visibleWidth: rows ? frame.height : frame.width, preview: initial)
+            initialRatio: initial, initialMouseX: vertical ? mouse.y : mouse.x,
+            visibleWidth: vertical
+                ? frame.height * (rows && model.layoutTemplate.isStacked ? 1 - model.ratio : 1) : frame.width,
+            preview: initial)
         model.beginColumnResize(rows: rows)
         needsDisplay = true
     }
     override func mouseDragged(with event: NSEvent) {
         guard var drag, let window, let model else { return }
         let mouse = window.convertPoint(toScreen: event.locationInWindow)
-        let x = rows ? mouse.y : mouse.x
+        let x = vertical ? mouse.y : mouse.x
         drag.preview = LayoutEngine().ratioByDragging(
             initial: drag.initialRatio,
-            translation: (x - drag.initialMouseX) * (rows ? -1 : 1), visibleWidth: drag.visibleWidth)
+            translation: (x - drag.initialMouseX) * (vertical ? -1 : 1), visibleWidth: drag.visibleWidth)
         if rows { drag.preview = min(0.75, max(0.25, drag.preview)) }
         self.drag = drag
         model.previewColumnResize(drag.preview)

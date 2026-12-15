@@ -5,6 +5,7 @@ import SpaceTabsCore
 struct SettingsState: Codable, Equatable, Sendable {
     let howToRequest: Int
     let workspacesRequest: Int
+    let workspaceDraft: WorkspaceDraft?
     let workspaceID: UUID?
     let workspaceName: String
     let desktopMenuCloudManaged: Bool?
@@ -72,6 +73,7 @@ struct SettingsState: Codable, Equatable, Sendable {
     @MainActor init(_ model: AppModel) {
         howToRequest = model.howToRequest
         workspacesRequest = model.workspacesRequest
+        workspaceDraft = model.workspaceDraft
         workspaceID = model.workspaceID
         workspaceName = model.workspaceName
         desktopMenuCloudManaged = model.desktopMenuCloudManaged
@@ -140,6 +142,7 @@ struct SettingsState: Codable, Equatable, Sendable {
     @MainActor func apply(to model: AppModel) {
         model.howToRequest = howToRequest
         model.workspacesRequest = workspacesRequest
+        model.workspaceDraft = workspaceDraft
         model.workspaceID = workspaceID
         model.workspaceName = workspaceName
         model.desktopMenuCloudManaged = desktopMenuCloudManaged

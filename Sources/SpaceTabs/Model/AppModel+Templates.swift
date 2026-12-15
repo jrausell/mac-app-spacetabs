@@ -17,7 +17,7 @@ extension AppModel {
         let previousRules = applicationAssignments
         var next = tabs
         next.adapt(to: destination)
-        if demo, destination != .twoColumns, next.windows[.c, default: []].isEmpty {
+        if demo, destination.zones.contains(.c), next.windows[.c, default: []].isEmpty {
             for index in 1...2 {
                 let id = UUID()
                 titles[id] = L10n.tr("Demo C · \(index)")
@@ -40,11 +40,13 @@ extension AppModel {
             if !self.activeZones.contains(self.activeZone) { self.activeZone = .a }
             if let zone = self.assignmentZone, !self.activeZones.contains(zone) { self.assignmentZone = .a }
             self.message =
-                destination == .twoColumns
-                ? L10n.tr("Two columns. Tabs from C are moved into A.")
-                : L10n.tr(
-                    "Three zones: A above C, with B as the main zone. Drag the vertical arrow handle to adjust the rows."
-                )
+                destination.isStacked
+                ? destination.title
+                : destination == .twoColumns
+                    ? L10n.tr("Two columns. Tabs from C are moved into A.")
+                    : L10n.tr(
+                        "Three zones: A above C, with B as the main zone. Drag the vertical arrow handle to adjust the rows."
+                    )
         }
         if originals.isEmpty || demo {
             updatePreferences()

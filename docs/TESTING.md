@@ -52,7 +52,7 @@ Use a disposable test document and normal app windows. Close both SpaceTabs proc
 
 ### Geometry and zoom
 
-- Check all three templates, both resize handles, and minimum proportions.
+- Check all five templates, both resize handles, and minimum proportions.
 - Check fixed bars and auto-hide bars with the macOS menu bar and Dock set to visible and auto-hidden.
 - Leave **Keep fixed tab bars above all windows** unchecked, cover a bar with an unmanaged app, and verify the app stays unobstructed. Show Tabs should raise bars and resize handles without activating SpaceTabs, then lower them after five seconds without hiding them. Hover, context menus, and tab dragging should hold the reveal; an outside click should lower it immediately. Changing appearance or layout during a reveal must not restart its timer. Check the setting and verify floating behavior; also check pause/resume and auto-hide.
 - Restart with saved tabs and verify the bars show **Loading tabs…** during initial discovery, then only in zones actively recovering saved windows. Unmatched saved windows should stop loading and show **Saved windows unavailable** in otherwise empty zones. With unmatched saved windows still pending, select Terminal in C and verify A and B do not show loading. Later unrelated scans should not show startup loading again. Check that denied permissions, pause, blocked configuration, and failed recovery do not leave a spinner running.
@@ -65,7 +65,7 @@ Use a disposable test document and normal app windows. Close both SpaceTabs proc
 ### Drag gestures
 
 - Test Command + Shift with a normal title-bar drag.
-- Test Control + right-drag from a window's content. An outline should follow the pointer after capture; the real window moves only on a valid drop.
+- Test Control + right-drag from a window's content. With two Chrome windows in one workspace, drag one to another monitor’s open workspace. Repeat after manually moving the window onto the other monitor. Check that the target follows the pointer, only the dropped tab changes ownership, and Release restores the original frame. An outline should follow the pointer after capture; the real window moves only on a valid drop.
 - Try a quick drag that ends while capture is pending.
 - Release Control before mouse-up. No assignment should happen, even if Control is pressed again before mouse-up.
 - Start another gesture or click another app after a deferred drop. A late response must not assign the old window.
@@ -151,22 +151,28 @@ The latest cleanup was checked locally with automated tests and release compilat
 - Automated tests cover stable display identity, no fallback to another monitor, missing/returning monitors, manual pause retention, both Space/display event orders, repeated wake coalescing, and Show Tabs routing after recovery. Actual global key delivery and overnight panel restoration still require the desktop check.
 
 
-## Workspace isolation acceptance (2026-11-05)
+## Workspace isolation acceptance
 
 Automated tests cover separate record checkpoints, legacy migration without overwriting the old session, unsupported/invalid registry rejection, shared manager identity, UUID/native-window alias ownership reservations, pending intent without live claims, desktop availability without membership changes, preserved manual pause, and rejection of stale/unscoped Settings commands. These tests do not verify AppKit desktop assignment or external AX behavior.
 
 On the packaged app:
 
-1. In the main native desktop, create a workspace on each monitor through the Workspaces menu. Assign different windows and verify independent zone membership and layouts.
+1. In the main native desktop, create a workspace on each monitor from the menu bar monitor cards. Assign different windows and verify independent zone membership and layouts.
 2. Create/switch to another native desktop. Existing bars must stay behind. Create another workspace there; switch back and verify the original tabs, selections, and geometry.
-3. Open Jorge and test1 in the same destination. The previous instance must close and retain its slots; the new instance must use its own saved content without inheriting unlisted tabs.
-4. Use separate windows of Chrome in two workspaces. A window already owned by another instance must not be available for reassignment or pending recovery; ambiguous unowned windows require choosing.
+3. Close a workspace and check that its row offers Open instead of Create. Try using its named profile on another desktop. It must remain unavailable until the association is removed.
+4. Use separate windows of Chrome in two workspaces. Automatic assignment and pending recovery must skip windows owned by another workspace. When several unowned windows match, choose one explicitly.
 5. Resize a managed window and close another with its red button. Restore only that workspace; verify geometry/header clearance and pending app recovery. Other workspaces must retain their state. Show should end in B.
-6. Close a workspace and open it on a different desktop; its controls must be recreated there, with its original slot intent retained.
+6. Close a workspace and remove its desktop in Mission Control. Under Without a Desktop, move it to a free desktop, open it there, and check its saved slots.
 7. Quit/relaunch SpaceTabs. Saved workspaces must be closed and independently reopenable here on the intended desktop/monitor. Do not claim automatic persistent native desktop binding.
 8. Edit different zone names/appearance and switch Settings rapidly. Delayed controls from the previous snapshot must not change the newly selected workspace.
 9. Test sleep/wake, monitor reconnect, full-screen apps, and manual pause. Confirm shortcuts recover, bars do not migrate, and pauses remain explicit.
 
+
+### Transfer between two visible monitors
+
+Use two Chrome windows showing the same page. Assign both to B on the landscape monitor and put Spotify in A on the portrait monitor. Control + right-drag one Chrome window to B on the portrait monitor. The preview should follow the pointer across monitors, including when both highlighted zones have the same letter. Verify that only the dropped window changes workspace, it fills the lower row, and Release restores its original frame. Repeat with Control released before mouse-up and check that neither assignment changes.
+
+The automated transfer test uses synthetic windows and simulated placement. It checks pause rejection, failed placement, rollback after a rejected registry write, single ownership, and retention of the release frame. Physical input, actual Chrome resizing and focus still need desktop verification.
 
 ## Desktop Finder menu
 
@@ -177,9 +183,11 @@ The integrated Finder extension no longer traps on worker-thread callbacks, but 
 
 ## Visual guide and status dashboard
 
-- Open the menu with workspaces on the current desktop, another desktop, and closed. Check layout thumbnails, monitor names, state labels, scrolling, and Show/Restore availability. Buttons must close the menu and target their own workspace. Merely opening the menu must not move windows or change focus.
-- Open How To using the question mark, with Settings both open and closed. Check all three illustrated cases, including the planned portrait badge, at minimum Settings size. Check English/Spanish and light/dark appearances without resetting the selected page.
-- Ensure the guide distinguishes automatic workspace checkpoints from explicit profile saves and explains restart rebinding. The portrait drawing must not imply that a two-row template already exists.
+- Open the menu with workspaces on the current desktop, another desktop, and closed. Check monitor names, desktop numbers, state labels, scrolling, and the availability of Show and Restore Layout. Buttons must close the menu and target their own workspace. Merely opening the menu must not move windows or change focus.
+- Open How To using the question mark, with Settings both open and closed. Check all three illustrated cases, including the portrait example, at minimum Settings size. Check English/Spanish and light/dark appearances without resetting the selected page.
+- Ensure the guide distinguishes automatic workspace checkpoints from explicit profile saves and explains restart rebinding.
+- Choose **Create → New Workspace…** on an empty portrait desktop with the helper stopped, already running behind another app, hidden, and minimized. Check that the form comes forward on Monitors and Desktops, accepts keyboard input and identifies the correct monitor and desktop. Cancel and verify no record was created. Change desktops while a draft is open and verify a stale submission cannot create a workspace.
+- Create with Two Rows. Check equal heights, full width, independent tab bars and vertical resizing. Switch to Three Rows and resize both dividers. Confirm that neighboring workspaces are unchanged.
 
 ## Setup renaming
 

@@ -528,7 +528,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             overview: monitorsPanel.overview(),
             profiles: model.preferences.profiles.map { ProfileChoice(id: $0.id, name: $0.name) }
         ) { [weak self] action, display, desktop in
-            finish { self?.workspaces.perform(action, display: display, desktop: desktop) }
+            finish {
+                self?.workspaces.perform(action, display: display, desktop: desktop)
+                if action == .configure { self?.showSettings() }
+            }
         }
         let model = model
         let more = StatusPanelMoreActions(

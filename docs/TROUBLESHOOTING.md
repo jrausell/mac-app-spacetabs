@@ -14,6 +14,10 @@ If packaging reports a signing failure, `dist/SpaceTabs.app` still contains the 
 
 ## Settings is missing or does not connect
 
+**Create → New Workspace…** on an empty desktop opens **Settings → Monitors and Desktops**. If the panel asks which desktop is showing, confirm the destination first. The form shows the monitor and desktop above the name field. Choosing **Default** or an existing profile creates the workspace directly.
+
+Settings shares SpaceTabs' Dock entry. If the window is hidden or minimized, choose **Windows and Settings…** from SpaceTabs. On first launch the window can briefly show a connecting message before its controls become available.
+
 Build the full app package and close both old processes before opening it. Settings is a bundled helper with its own code identity. A bare `swift run` executable does not contain that helper.
 
 The main process verifies the expected helper signature and the helper verifies the manager. Mixing binaries from different builds can fail that check. Do not weaken peer verification to hide a packaging problem.
@@ -31,6 +35,14 @@ Read **Diagnostics → Control + Right-Drag Gesture**:
 
 A valid drop may wait for its own AX capture. The outline is a preview; the real window is placed only after assignment. The older Command + Shift title-bar drag remains available. Normal right-click is separate from the optional Control chord.
 
+## Chrome is on the right monitor but its tab is in another workspace
+
+Dragging a title bar normally changes the window's position. Its SpaceTabs assignment can still belong to the previous monitor. Check **Monitors and Desktops** and open both workspaces on their respective desktops. Resume either one if paused.
+
+Hold Control and right-drag inside the Chrome window until the intended zone highlights. Release the right button while still holding Control. This also works when the window is already over the destination monitor. A successful drop moves that window's SpaceTabs tab and fits the window to the zone. To keep Chrome in both places, use separate browser windows.
+
+If the drop fails, check **Diagnostics** for the capture or cancellation reason and the message in Settings for a placement or storage error. Let any active restore finish before retrying. Automatic assignments and Pending tabs cannot take a window from another open workspace.
+
 ## Zoom changes the wrong window or does nothing
 
 Zoom should resolve the actual focused managed window, including B or C when A was selected earlier. It should not fall back to A when the focused window is unmanaged or unknown.
@@ -40,6 +52,8 @@ Record which window was focused, whether it was a native tab inside another app,
 ## A tab cannot resize or receive focus
 
 Some apps impose a minimum size, use nonstandard AX windows, or have a modal dialog above the window. Try another zone size, close the dialog, and use **Refresh** for an explicit retry.
+
+For **Two Rows**, the upper row can use 20–80% of the available height. For **Three Rows**, the upper divider sets A’s share and the lower divider assigns 25–75% of the remaining height to B. Double-click each divider to restore its default.
 
 Columns allow 20–80%. If the preview reaches 20% but returns to its old position after release, check the Settings message for the app that rejected resizing. On a 2560-point desktop, 20% is 512 points; a window whose minimum width is larger cannot fit. Release that window from its zone or choose a wider split. SpaceTabs preserves the previous layout settings instead of accepting a window that spills into another zone. The drag guide shows live left/right or top/bottom percentages while actual windows stay still until release.
 

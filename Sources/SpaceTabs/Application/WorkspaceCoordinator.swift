@@ -167,6 +167,9 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         model.profileOpening = { [weak self] id in self?.changeProfile(record.id, to: id) }
         model.profileSaved = { [weak self] id in self?.bindSavedProfile(id, workspace: record.id) }
         model.workspaceCommand = { [weak self] command in self?.handle(command) }
+        model.transferDraggedWindow = { [weak self] window, zone in
+            self?.beginTransfer(window, to: record.id, zone: zone) ?? false
+        }
         model.windowIsEligible = { [weak self] window in self?.eligible(window, for: record.id) ?? false }
         if model !== discovery {
             model.discoveryOwner = discovery
@@ -238,6 +241,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             selected.cancelWorkspacePresentation()
             selected.noteUserInteraction()
         }
+        selected.workspaceDraft = nil
         selectedID = id
         selectionChanged(runtime.model)
         updateSummaries()
@@ -516,12 +520,56 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
 
     /// Runs a monitors panel action for a desktop on a connected display.
     func perform(_ action: DesktopAction, display: String, desktop: String?) {
+        if case .cancelDraft(let id) = action {
+            if selected.workspaceDraft?.id == id { selected.workspaceDraft = nil }
+            return
+        }
         if case .delete(let id) = action {
             delete(id)
             return
         }
-        guard let screen = NSScreen.screens.first(where: { AppModel.stableDisplayID($0) == display }) else { return }
+        guard let screen = NSScreen.screens.first(where: { AppModel.stableDisplayID($0) == display }) else {
+            if case .createCustom(let id, _, _) = action, selected.workspaceDraft?.id == id {
+                selected.workspaceDraft = nil
+                selected.message = L10n.tr("The desktop changed. Choose an empty desktop again.")
+            }
+            return
+        }
         switch action {
+        case .cancelDraft: break
+        case .configure:
+            guard let desktop else { return }
+            selected.workspacesRequest += 1
+            selected.workspaceDraft = WorkspaceDraft(
+                overview: MonitorsPanelController(workspaces: self).overview(),
+                display: display, desktop: desktop)
+        case .createCustom(let id, let name, let template):
+            guard let draft = selected.workspaceDraft, draft.id == id, draft.display == display,
+                draft.desktop == desktop, !changing, !blocked, !selected.spaceTransitioning,
+                !selected.terminating
+            else { return }
+            guard occupant(on: screen) == nil, desktopIsFree(draft.desktop),
+                let current = WorkspaceDraft(
+                    overview: MonitorsPanelController(workspaces: self).overview(),
+                    display: display, desktop: draft.desktop), current.number == draft.number
+            else {
+                selected.workspaceDraft = nil
+                selected.message = L10n.tr("The desktop changed. Choose an empty desktop again.")
+                return
+            }
+            guard let record = draft.record(name: name, template: template, screenID: AppModel.screenID(screen)) else {
+                return
+            }
+            do {
+                var next = document
+                next.records.append(record)
+                try commit(next)
+                let runtime = makeRuntime(record)
+                attach(runtime, to: screen)
+                select(record.id)
+                render(runtime)
+                runtime.panels.reveal()
+            } catch { selected.message = error.localizedDescription }
         case .create(let profile):
             guard let desktop else { return }
             if let profile {
@@ -552,6 +600,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
     }
 
     func desktopChanged() {
+        selected.workspaceDraft = nil
         contextRevision += 1
         transitionTask?.cancel()
         visibleWindows = []
@@ -620,6 +669,131 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             changed = true
         }
         if changed { registryChanged() }
+    }
+
+    /// Only a completed user drag may move a live claim between visible workspaces.
+    private func beginTransfer(_ window: WindowSnapshot, to id: UUID, zone: Zone) -> Bool {
+        guard let target = runtimes[id], let number = window.windowNumber,
+            let source = runtimes.values.first(where: { $0 !== target && $0.model.originals[window.id] != nil }),
+            source.model.windows.contains(where: {
+                $0.id == window.id && $0.pid == window.pid && $0.windowNumber == number
+            }), canTransfer(source, target, window.id, zone), !target.model.busy
+        else { return false }
+        let model = target.model
+        let revision = model.userChoseWindow(in: zone)
+        let context = contextRevision
+        model.perform(duringDiscovery: true) {
+            guard self.contextRevision == context, model.presentationRevision == revision,
+                self.canTransfer(source, target, window.id, zone)
+            else { throw CancellationError() }
+            let frame = try model.targetFrame(zone)
+            let manager = model.windowManager
+            try await self.transfer(
+                window, from: source, to: target, zone: zone,
+                place: {
+                    let visible = await WindowServerCatalog().visibleWindows()
+                    guard visible.contains(where: { $0.pid == window.pid && $0.number == number }),
+                        self.contextRevision == context, model.presentationRevision == revision,
+                        !source.model.managementSuspended, !model.managementSuspended,
+                        !model.terminating, !source.model.terminating, try model.targetFrame(zone) == frame
+                    else { throw CancellationError() }
+                    try await manager.place(window.id, frame: frame)
+                },
+                undo: {
+                    try await manager.restore(window.id, state: window.state)
+                })
+            model.showTabBarsAfterInteraction()
+            if self.contextRevision == context { try await model.focus(window.id, revision: revision) }
+        }
+        return true
+    }
+
+    private func canTransfer(_ source: Runtime, _ target: Runtime, _ id: UUID, _ zone: Zone) -> Bool {
+        !changing && !blocked && source !== target && !source.model.busy
+            && source.model.tabs.zone(of: id) != nil && source.model.originals[id] != nil
+            && target.model.activeZones.contains(zone) && target.model.tabs.zone(of: id) == nil
+            && !target.reserved.contains(id)
+            && [source, target].allSatisfy {
+                $0.anchor?.isOnActiveSpace == true && !$0.model.managementSuspended && !$0.model.terminating
+                    && !$0.model.configurationBlocked && !$0.model.demo && !$0.model.resizingColumns
+            }
+    }
+
+    /// Keep the original owner through placement. Publish both manifests in one
+    /// atomic write, restoring the pre-drop frame if the registry rejects it.
+    func transfer(
+        _ window: WindowSnapshot, from source: Runtime, to target: Runtime, zone: Zone,
+        place: () async throws -> Void, undo: () async throws -> Void
+    ) async throws {
+        let old = source.model
+        let new = target.model
+        let id = window.id
+        guard canTransfer(source, target, id, zone), let original = old.originals[id],
+            let sourceID = old.workspaceID, let targetID = new.workspaceID
+        else { throw CancellationError() }
+        old.noteUserInteraction()
+        old.busy = true
+        old.operationTask = new.operationTask
+        defer {
+            old.busy = false
+            old.operationTask = nil
+            old.layoutChanged()
+            old.scheduleRefresh()
+        }
+        do { try await place() } catch {
+            if let failure = error as? WindowError, !failure.recoveryStates.isEmpty { old.paused = true }
+            throw error
+        }
+        do {
+            var next = document
+            guard let from = next.records.firstIndex(where: { $0.id == sourceID }),
+                let to = next.records.firstIndex(where: { $0.id == targetID }),
+                !old.managementSuspended, !new.managementSuspended, !old.terminating, !new.terminating,
+                old.originals[id] != nil, old.tabs.zone(of: id) != nil, new.activeZones.contains(zone)
+            else { throw CancellationError() }
+            if let index = new.windows.firstIndex(where: { $0.id == id }) {
+                new.windows[index] = window
+            } else {
+                new.windows.append(window)
+            }
+            var outgoing = old.tabs
+            outgoing.remove(id)
+            var incoming = new.tabs
+            incoming.assign(id, to: zone)
+            var originals = new.originals
+            originals[id] = original
+            let matches = WindowReconciler.matches(
+                saved: new.pendingTabs, windows: new.windows,
+                launchDates: new.runningLaunchDates)
+            let replaced = Set(matches.filter { $0.value == id }.keys).union([id])
+            next.records[from].layout = old.sessionManifest(
+                tabs: outgoing, originals: old.originals, excludingPending: [id])
+            next.records[to].layout = new.sessionManifest(
+                tabs: incoming, originals: originals, excludingPending: replaced)
+            try commit(next)
+            old.suppressAutomaticAssignment(for: id)
+            old.tabs = outgoing
+            old.originals[id] = nil
+            old.pendingTabs.removeAll { $0.id == id }
+            if old.zoomedWindow?.id == id { old.zoomedWindow = nil }
+            source.reserved.remove(id)
+            old.savedTabOrder = next.records[from].layout.tabs.map(\.id)
+            new.suppressAutomaticAssignment(for: id)
+            new.titles[id] = window.label
+            new.tabs = incoming
+            new.originals = originals
+            new.pendingTabs.removeAll { replaced.contains($0.id) }
+            new.savedTabOrder = next.records[to].layout.tabs.map(\.id)
+            target.reserved.insert(id)
+            new.activeZone = zone
+        } catch {
+            do { try await undo() } catch {
+                old.paused = true
+                old.message = error.localizedDescription
+                throw error
+            }
+            throw error
+        }
     }
 
     private func ownershipAllows(_ window: WindowSnapshot, for id: UUID) -> Bool {

@@ -18,6 +18,7 @@ import SwiftUI
     private var ghost: NSPanel?
     private var sourceFrame: CGRect?
     private var sourceTitle = L10n.tr("Window")
+    private weak var previewModel: AppModel?
     private var hover: Zone?
     private var previewVisible = false
     private var attempted = false
@@ -39,8 +40,15 @@ import SwiftUI
         return model.preferences.controlRightDrag && model.trusted && !model.managementSuspended && !model.terminating
             && !model.demo && !model.resizingColumns
     }
-    private var frames: [Zone: CGRect] {
-        guard let model, let screen = model.screen else { return [:] }
+    private func destinationModel(at point: CGPoint) -> AppModel? {
+        let target = modelAtPoint.map { $0(point) } ?? model
+        guard let target, !target.managementSuspended, !target.terminating, !target.demo,
+            !target.resizingColumns, target.trusted
+        else { return nil }
+        return target
+    }
+    private func frames(for model: AppModel) -> [Zone: CGRect] {
+        guard let screen = model.screen else { return [:] }
         return model.zoneGeometry(on: screen).mapValues { $0.content.union($0.bar) }
     }
     func start(model: AppModel) {
@@ -190,12 +198,15 @@ import SwiftUI
             state.update(at: event.unflippedLocation, controlHeld: control(event))
             let wasDragged = state.dragged
             let wasCancelled = state.cancelled
+            let point = event.unflippedLocation
+            let receiver = destinationModel(at: point)
+            let frames = receiver.map { self.frames(for: $0) } ?? [:]
             let destination =
                 available && model?.desktopRevision == revision
                 ? state.end(controlHeld: control(event), zones: frames) : nil
             state.reset()
             scheduleDraw()
-            guard let destination, let model else {
+            guard let destination, let model, let receiver else {
                 clearCapture()
                 if !wasCancelled {
                     record(
@@ -210,6 +221,8 @@ import SwiftUI
             let desktop = revision
             let userRevision = interaction
             let target = frames[destination]
+            let receiverDesktop = receiver.desktopRevision
+            let receiverInteraction = receiver.presentationRevision
             let pendingCapture = capture
             record(
                 token == nil
@@ -226,9 +239,12 @@ import SwiftUI
                 }
                 token = nil
                 do {
-                    for _ in 0..<50 where model.busy { try await Task.sleep(for: .milliseconds(20)) }
+                    for _ in 0..<50 where model.busy || receiver.busy { try await Task.sleep(for: .milliseconds(20)) }
                     guard !Task.isCancelled, lease.accepts(ticket), available, model.desktopRevision == desktop,
-                        model.presentationRevision == userRevision, frames[destination] == target
+                        model.presentationRevision == userRevision, destinationModel(at: point) === receiver,
+                        receiver.desktopRevision == receiverDesktop,
+                        receiver.presentationRevision == receiverInteraction,
+                        self.frames(for: receiver)[destination] == target
                     else {
                         await manager.discardDragCandidate(candidate)
                         record(L10n.tr("Assignment cancelled by a newer action or layout change."))
@@ -237,11 +253,14 @@ import SwiftUI
                     }
                     let window = try await manager.finishDragCandidate(candidate)
                     guard !Task.isCancelled, lease.accepts(ticket), available, model.desktopRevision == desktop,
-                        model.presentationRevision == userRevision
+                        model.presentationRevision == userRevision, destinationModel(at: point) === receiver,
+                        receiver.desktopRevision == receiverDesktop,
+                        receiver.presentationRevision == receiverInteraction,
+                        self.frames(for: receiver)[destination] == target
                     else { return }
                     lease.invalidate()
                     dropCount += 1
-                    model.assignDraggedWindow(window, to: destination)
+                    receiver.assignDraggedWindow(window, to: destination)
                     record(L10n.tr("Assignment requested for zone \(destination.title)."))
                 } catch {
                     await manager.discardDragCandidate(candidate)
@@ -298,11 +317,19 @@ import SwiftUI
             if ghost.frame != previewFrame { ghost.setFrame(previewFrame, display: true) }
             if !ghost.isVisible { ghost.orderFrontRegardless() }
         }
+        let receiver = destinationModel(at: state.pointer)
+        if previewModel !== receiver {
+            for panel in panels.values { panel.orderOut(nil) }
+            previewVisible = false
+            previewModel = receiver
+        }
+        guard let receiver else { return }
+        let frames = frames(for: receiver)
         let hovered = Zone.allCases.first { frames[$0]?.contains(state.pointer) == true }
         if previewVisible && hover == hovered { return }
         hover = hovered
         previewVisible = true
-        for zone in model.activeZones {
+        for zone in receiver.activeZones {
             guard let frame = frames[zone] else { continue }
             let panel = panels[zone] ?? makePanel()
             panels[zone] = panel

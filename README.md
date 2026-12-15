@@ -38,7 +38,7 @@ Built with **Swift, SwiftUI, AppKit, and the public macOS Accessibility API**. N
 
 ## How it works
 
-1. **Choose a layout.** Start with two columns, or split the smaller column into A and C on either side of B.
+1. **Choose a layout.** Choose columns or stack two or three full-width rows.
 2. **Assign your apps.** Put windows into a zone from Settings, or drag them onto a zone target.
 3. **Switch within each zone.** Click a tab to bring its window forward. Other tabs stay open without being minimized.
 4. **Bring your workspace back.** Choose SpaceTabs in Command-Tab or click its Dock icon to bring every zone's selected window forward, with final focus in B.
@@ -47,7 +47,7 @@ SpaceTabs uses one Dock and Command-Tab entry. After restoring your selected win
 
 Rename a workspace with the pencil beside the Settings workspace selector; rename a profile from its **… → Rename…** menu.
 
-For illustrated examples of profiles, workspaces, monitors, and macOS desktops, open **Settings → How To** or the question-mark button in the SpaceTabs menu. The menu shows layout thumbnails and per-workspace Show/Restore buttons. See the [visual guide](docs/HOW_TO.md).
+For illustrated examples of profiles, workspaces, monitors, and macOS desktops, open **Settings → How To** or the question-mark button in the SpaceTabs menu. The menu groups desktops by monitor and offers actions for each workspace. See the [visual guide](docs/HOW_TO.md).
 
 The bundled **SpaceTabs Desktop Menu** extension is experimental. **Its menu is not appearing on the maintainer’s iCloud-synced Desktop:** macOS can suppress Finder Sync menus in file-provider locations. Settings reports the iCloud limitation; use the menu bar panel or **Settings → Monitors and Desktops** to open, show, and restore workspaces. See [Desktop menu](docs/DESKTOP_MENU.md) for evidence, activation, and remaining tests.
 
@@ -57,15 +57,17 @@ A tab space is a group of real app windows in one area of your desktop. The area
 
 **Only the windows you choose become tabs.** Keep your other windows and apps independent and use them normally through the Dock, Command-Tab, or a click. You can assign an individual window without assigning every window from that app.
 
-Choose from three layout templates:
+Choose from five layout templates:
 
 | Template | Arrangement |
 | --- | --- |
+| **Two Rows** | A above B, initially 50/50. |
+| **Three Rows** | A, B and C from top to bottom, initially equal. |
 | **Two Columns** | A on the left, B on the right. |
 | **A/C on the Left** | A above C on the left, with B on the right. |
 | **A/C on the Right** | B on the left, with A above C on the right. |
 
-**Resize the layout to suit your work.** Drag the width handle to adjust the columns. In either A/C template, drag the height handle to change the split between A and C. B remains the main zone in every template.
+**Resize the layout to suit your work.** Drag the vertical arrows to resize stacked rows, or the width handle to adjust columns. In either A/C template, drag the height handle to change the split between A and C. B remains the main zone in every template.
 
 ![SpaceTabs layout example: Notes and Finder in A, Editor and Browser in B, and Terminal and Messages in C](docs/assets/readme-layout.svg)
 
@@ -76,7 +78,7 @@ Choose from three layout templates:
 | Feature | What you can do |
 | --- | --- |
 | Independent tab groups | Keep several real app windows in each zone and switch them independently. |
-| Three layout templates | Use two columns, A/C on the left, or A/C on the right. B is always the main zone. |
+| Five layout templates | Use two or three rows, two columns, or A/C on either side. B is always the main zone. |
 | Visual resizing | Drag the width and height handles to adjust the layout. |
 | Flexible tab bars | Keep bars fixed with reserved space, or let them float and hide. Customize colors and contrast. |
 | Drag to organize | Reorder tabs, move them between zones, or assign a window with a modified drag. |
@@ -86,7 +88,15 @@ Choose from three layout templates:
 | Languages | Follow your Mac automatically, or choose English or Español in Settings. |
 | Everyday options | Name zones, start at login, and inspect persistent problem logs when an app behaves differently. |
 
-Assigning a closed app saves a rule without launching it. Compatible windows can join the assigned zone when you open that app. Create a workspace on a desktop from the menu bar panel or **Settings → Monitors and Desktops**: each desktop of each monitor can have one workspace, and each workspace uses a profile. Choosing a profile in Profiles changes the profile of the workspace you are editing. After restarting SpaceTabs, choose **Open** on each workspace's desktop. See [Profiles and monitors](docs/MONITORS.md) for the save-and-switch flow.
+Assigning a closed app saves a rule without launching it. Compatible windows can join the assigned zone when you open that app.
+
+### Add a second monitor
+
+1. Click the SpaceTabs menu bar icon and find an empty desktop on the target monitor.
+2. Choose **Create → New Workspace…**. Settings opens with the destination selected. Enter a name and choose a layout. A portrait display starts with **Two Rows** at 50/50.
+3. Click **Create**. Hold **Control** and drag a window with the **right mouse button** into a highlighted zone. Release the button before Control to move and resize the window.
+
+You can also start from an available profile. Each desktop has room for one workspace. After restarting SpaceTabs, choose **Open** on each workspace's desktop. See the [two-monitor example](docs/HOW_TO.md#a-landscape-monitor-and-a-portrait-monitor) and [monitor guide](docs/MONITORS.md).
 
 ## Get started
 
@@ -119,9 +129,9 @@ Scripts/build.sh release
 
 1. Open SpaceTabs and grant Accessibility access when requested.
 2. In **Settings → Apps**, assign open windows or installed apps to a zone.
-3. In **Design**, choose a template, select a display, and adjust the sizes.
+3. In **Design**, choose a template and adjust the sizes for the selected workspace.
 4. Tap **Control + Option + Command** together, then release all three to show the tab bars and switch tabs.
-5. Save your setup in **Profiles**. Use **Release** when you want a window back outside the layout.
+5. Optionally save a named snapshot in **Profiles**. Use **Release** when you want a window back outside the layout.
 
 For an external screen, see [Profiles and monitors](docs/MONITORS.md). Use **Monitors and Desktops** to create a separate workspace on each monitor and desktop. After restarting SpaceTabs, open each workspace on its desktop.
 
@@ -146,7 +156,7 @@ For an external screen, see [Profiles and monitors](docs/MONITORS.md). Use **Mon
 | Fill a window's own zone | Double-click its tab |
 | Restore the selected windows in all zones | Command-Tab to SpaceTabs or click its Dock icon |
 
-Control + right-drag is optional. It shows an outline after identifying the source window and moves the real window on release. Release Control before the button to cancel. While enabled, Control + right-click is reserved for this gesture; normal right-click remains available. See [Troubleshooting](docs/TROUBLESHOOTING.md) if it does not respond.
+Control + right-drag is optional. It shows an outline after identifying the source window and moves the real window on release. Drop a managed window into a zone on another monitor to transfer its tab between open workspaces. Release Control before the button to cancel. While enabled, Control + right-click is reserved for this gesture; normal right-click remains available. See [Troubleshooting](docs/TROUBLESHOOTING.md) if it does not respond.
 
 Tap and release Control + Option + Command together to show tabs with one hand. Typing, clicking, scrolling, or adding Shift cancels the tap. Existing custom shortcuts stay unchanged; choose **Modifiers only** in the shortcut editor to configure a modifier tap. Other apps can also observe these modifiers, so no combination is guaranteed exclusive.
 

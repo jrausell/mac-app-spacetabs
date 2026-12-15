@@ -4,39 +4,55 @@ The current source has an experimental workspace coordinator. Each open workspac
 
 ## Create a workspace on another monitor or desktop
 
-1. Switch to the macOS desktop where you want to work.
-2. Choose **SpaceTabs → Workspaces → New workspace on [display]…**. Choose the second monitor to create independent zones there. The same actions are available above the Settings pages.
-3. Assign windows in Apps and choose a layout in Design. The Settings workspace picker selects whose assignments you are editing.
-4. Save a named profile if desired. The workspace's accepted assignments and layout changes are checkpointed automatically, including unavailable app/window slots.
+1. Switch to the macOS desktop you want to use on the target monitor.
+2. Click the SpaceTabs menu bar icon or open **Settings → Monitors and Desktops**. Find the monitor card and an empty desktop row.
+3. Choose **Create → New Workspace…**. If SpaceTabs asks which desktop is showing, confirm only when you are on that desktop. SpaceTabs cannot switch macOS desktops for you.
+4. Settings opens with the monitor and desktop already selected. Enter a name, choose a design, check the preview, and click **Create**. **Cancel** leaves the desktop empty.
+5. Assign windows in **Apps** or drag them to the new zones. Use the workspace picker to check which setup you are editing before changing **Design** or **Profiles**.
 
-There is one open workspace per monitor on each visible native desktop. Creating or opening another workspace at an occupied destination closes and saves the previous workspace first, releasing its windows without quitting their apps. The old workspace remains in the Workspaces menu. Other monitors and other desktops keep their own workspaces.
+For a quick setup, choose **Default** or an available saved profile under **Create with Profile**. The custom form starts with an empty layout. Saving a reusable named profile is a separate step.
 
-A new workspace starts empty. Saving two legacy profiles of the same windows does not invent two independent copies of those windows. A real native window can belong to only one open workspace. Assign separate windows when using the same app in several workspaces. Broad app rules claim eligible unowned windows on their own monitor; individual assignments give more control with browsers.
+Each desktop on a monitor can have one workspace, including when that workspace is closed. If the row shows **Open**, the desktop is already assigned. Use another empty desktop or add one in Mission Control. If the panel asks where an existing workspace is open, identify its desktop first.
+
+## Use a portrait display
+
+**New Workspace…** suggests **Two Rows** on a portrait display and **Two Columns** on a landscape display. Both row templates are also available in **Design → Templates and Sizes** on any display. Changing a monitor's orientation leaves the saved template intact.
+
+| Design | Initial layout | Resize |
+| --- | --- | --- |
+| Two Rows | A above B, each using half the available height | Drag the arrow on B's bar to move the boundary. |
+| Three Rows | A, B and C from top to bottom, initially equal | The arrow on B's bar sets A's height. The arrow on C's bar divides the remaining height between B and C. |
+
+Each row spans the usable width. Fixed tab bars reserve space inside each row. Double-click a divider to reset its split. Switching to a two-zone design moves C's tabs and app rules into A. B remains the last zone focused by **Show** when it has a selected window.
+
+## Move a window between monitors
+
+Open both workspaces on their visible desktops and make sure neither is paused. Hold **Control**, press the **right mouse button** inside the window, and drag the outline to the desired zone on the other monitor. Release the mouse button first. Releasing Control first cancels the gesture.
+
+Moving a window with its normal title bar can leave it on the new monitor while its tab still belongs to the old workspace. In that case, start the same Control + right-drag on the window where it is now and drop it into the intended zone. The highlighted zone at release determines the destination.
+
+A successful transfer resizes the window, moves its tab and retains its original frame for **Release**. Other windows of the same app stay assigned to their own zones. To keep Chrome in both workspaces, use two separate Chrome windows. Browser tabs inside one window move together.
 
 ## Profiles and saved workspace state
 
-Profiles are reusable named snapshots. **Open profile here** creates or opens that profile's own workspace, with its own saved slots, rather than merging all the current tabs into another layout. Once a workspace exists for a profile, subsequent opens use its latest checkpointed state. Saving a new profile associates that workspace with the new name; the previous profile remains a snapshot.
+SpaceTabs saves accepted workspace changes automatically. **Profiles** saves a named snapshot of the layout, appearance, zone names, app rules and window assignments. Choosing a profile in an open workspace applies it there. A named profile already linked to another workspace is unavailable, even when that workspace is closed. The menu identifies the workspace using it.
 
-Closing an external app/window preserves its slot. Use its Pending card to synchronize an existing window or reopen its app. Ambiguous choices, such as two unassigned Chrome windows, require selecting the intended window. Explicit removal forgets the saved assignment. Browser pages and unsaved documents are not recreated.
+Closing an external app or window preserves its slot. Click its **Pending** tab to synchronize an existing window or reopen its app. If several unassigned windows match, choose one. SpaceTabs cannot recreate browser pages or unsaved documents.
 
-## Show, Restore, and Close
+## Show, restore, close or delete
 
-The Workspaces menu lists the display and whether each workspace is on the current desktop, another desktop, or closed.
-
-- **Show** raises the selected tab in each zone, ending in B, without resizing windows.
-- **Restore** reapplies the workspace's geometry and retries its pending apps. A pending app with several candidate windows presents a choice. App startup is bounded; failures remain available on Pending cards.
-- **Close workspace** saves its slots and releases its windows. It leaves the external apps running.
-- **Open here on [display]** binds a closed workspace to the selected monitor on the current native desktop. Explicit opening also attempts pending app recovery. The legacy profile checkbox still controls launching broad app assignments that have no saved window slot.
-
-Show and Restore are available only on the workspace's current desktop. Opening a profile already open elsewhere selects its existing workspace; switch to that desktop to use it. SpaceTabs does not silently move another desktop's windows here.
+- **Show** brings each zone's selected window forward without resizing it.
+- **… → Restore Layout** reapplies the layout and retries pending assignments. The native **Workspaces** menu calls this action **Restore**.
+- **Workspaces → [workspace] → Close workspace** saves the workspace and releases its windows. The apps keep running and the desktop stays assigned.
+- **… → Delete Workspace** removes the workspace and frees the desktop. Its named profile stays available.
 
 ## Restarting SpaceTabs
 
-The first migration copies the legacy session into a Main workspace without deleting `layout.json` or named profiles. The authoritative workspace state is then `workspaces.json`.
+The first migration copies the legacy session into a Main workspace and preserves `layout.json` and named profiles. SpaceTabs then saves workspaces in `workspaces.json`.
 
-After a later SpaceTabs restart, saved workspaces start closed and unconfirmed. Switch to each intended native desktop and choose **Workspaces → [name] → Open here on [display]**. macOS exposes no public stable desktop ID that SpaceTabs can persist between runs. During one app session, retained ordered-out anchor windows track desktop membership using public AppKit APIs, following the [desktop probe](DESKTOP_PROBE.md).
+After restarting, switch to each intended desktop and click **Open** on its monitor card. SpaceTabs remembers the saved desktop link, but must establish which desktop is visible again. If a desktop disappears, look under **Without a Desktop**. Use **Move To** on a closed workspace to choose a free desktop, or delete it.
 
-Tab bars use managed native windows and stay with their workspace's desktop. They do not follow the active desktop. There is no private Space enumeration, native-desktop creation, or automated Mission Control movement.
+SpaceTabs reads the macOS desktop list from an undocumented preferences file. It never writes that file. If the list is unavailable, the panel reports this instead of guessing desktop identities. While running, SpaceTabs uses AppKit windows to track which open workspaces are visible. See the [desktop probe](DESKTOP_PROBE.md).
 
 ## Display changes and wake
 
@@ -44,4 +60,4 @@ A missing display temporarily suspends its workspace without clearing a manual p
 
 macOS may relocate windows when a monitor disconnects. Reconnect, sleep, full-screen transitions, and changes to “Displays have separate Spaces” need real desktop validation. Legacy display-setup profile links remain stored but do not automatically replace workspace instances. Use explicit workspace opening while this behavior is validated. The display picker is fixed for a workspace; create or open it on the intended monitor instead.
 
-Workspace storage is bounded to 16 records. The remaining product work, including portrait templates, is tracked in the [workspace plan](WORKSPACE_PROFILES_PLAN.md).
+Workspace storage is bounded to 16 records. See the [workspace model](WORKSPACE_MODEL.md) for planned profile changes.

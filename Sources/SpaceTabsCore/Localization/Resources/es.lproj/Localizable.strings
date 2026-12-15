@@ -584,9 +584,7 @@
 "Keep Work on the main monitor and create another workspace on the BenQ." = "Mantén Trabajo en el monitor principal y crea otro espacio de trabajo en el BenQ.";
 "Main · Work" = "Principal · Trabajo";
 "BenQ · Music & browsing" = "BenQ · Música y navegación";
-"Two-row layout: planned" = "Distribución de dos filas: pendiente";
 "The BenQ gets its own workspace. You may save a second profile, such as Music & browsing. Work does not currently contain several monitors or a rule that automatically detects a vertical BenQ." = "El BenQ tiene su propio espacio de trabajo. Puedes guardar un segundo perfil, por ejemplo Música y navegación. Actualmente Trabajo no incluye varios monitores ni una regla que detecte automáticamente un BenQ vertical.";
-"The portrait sketch shows the requested future layout: Spotify above a second Chrome window. Two Rows is not available in Design yet; the current templates use columns." = "El esquema vertical muestra la distribución futura solicitada: Spotify encima de una segunda ventana de Chrome. Dos filas todavía no está disponible en Diseño; las plantillas actuales usan columnas.";
 "From the menu bar, create a workspace on the BenQ." = "Desde el menú superior, crea un espacio de trabajo en el BenQ.";
 "Assign separate windows there; optionally save its own profile." = "Asigna allí ventanas independientes; si quieres, guarda su propio perfil.";
 "A window belongs to one open workspace. Use a second Chrome window for the BenQ." = "Una ventana pertenece a un único espacio de trabajo abierto. Usa una segunda ventana de Chrome para el BenQ.";
@@ -668,3 +666,15 @@
 "{0} — used by “{1}”" = "{0} — en uso en «{1}»";
 "“{0}” is already used by “{1}”." = "«{0}» ya se usa en «{1}».";
 "“{0}” is open on this monitor. Which desktop is it on?" = "«{0}» está abierto en este monitor. ¿En qué escritorio está?";
+"New Workspace…" = "Nuevo espacio de trabajo…";
+"Two Rows" = "Dos filas";
+"Three Rows" = "Tres filas";
+"Resize rows" = "Ajustar filas";
+"Drag to resize rows. Double-click to reset." = "Arrastra para ajustar las filas. Haz doble clic para restablecer el tamaño.";
+"The desktop changed. Choose an empty desktop again." = "El escritorio ha cambiado. Vuelve a elegir un escritorio libre.";
+"{0} · Desktop {1}" = "{0} · Escritorio {1}";
+"Two equal rows · 50% / 50%" = "Dos filas iguales · 50 % / 50 %";
+"Three equal rows" = "Tres filas iguales";
+"Adjust the sizes in Design. You can save this workspace as a new profile in Profiles." = "Ajusta los tamaños en Diseño. Puedes guardar este espacio como un perfil nuevo en Perfiles.";
+"Remaining height: B {0}% · C {1}%" = "Altura restante: B {0} % · C {1} %";
+"Choose Two Rows for Spotify above Chrome, or Three Rows for a third app." = "Elige Dos filas para colocar Spotify encima de Chrome o Tres filas para añadir otra aplicación.";

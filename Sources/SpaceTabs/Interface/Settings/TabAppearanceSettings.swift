@@ -72,7 +72,7 @@ struct TabAppearanceSettings: View {
                         ColorPicker(L10n.tr("A Accent"), selection: colorBinding(\.colorA), supportsOpacity: false)
                         ColorPicker(L10n.tr("B Accent"), selection: colorBinding(\.colorB), supportsOpacity: false)
                     }
-                    if model.layoutTemplate != .twoColumns {
+                    if model.activeZones.contains(.c) {
                         GridRow {
                             ColorPicker(L10n.tr("C Accent"), selection: colorBinding(\.colorC), supportsOpacity: false)
                         }

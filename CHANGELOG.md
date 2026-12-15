@@ -4,6 +4,11 @@ Version numbers below describe local source milestones. They do not imply publis
 
 ## 0.9.0 — Unreleased
 
+- Manage workspaces by monitor and macOS desktop from the menu bar or Settings. Choose **Create → New Workspace…** to name a workspace and preview its layout before saving.
+- Add full-width Two Rows and Three Rows templates with adjustable heights. The new workspace form suggests a 50/50 split on portrait monitors.
+- Bring Settings forward when opened from the menu bar, including when the helper starts for the first time.
+- Follow the pointer across displays during Control + right-drag. Dropping a managed window into another visible workspace transfers its tab and preserves its original release frame.
+
 - Show tab bars with a one-handed Control + Option + Command tap, firing when all three keys are released.
 - Add configurable modifier-only shortcuts; typing, pointer actions, scrolling, and extra modifiers cancel the tap. Preserve existing explicit and disabled bindings.
 

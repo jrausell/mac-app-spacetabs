@@ -1,20 +1,10 @@
 # Workspaces and profiles, visually
 
-Open **Settings → How To**, or the question-mark button in the menu bar, for illustrated examples. The menu bar shows each workspace's layout thumbnail, monitor, and availability, with Show and Restore buttons. The menus below the cards open/create workspaces, open saved profiles, and expose additional actions. Menu previews use current in-memory state; they do not discover or manipulate external windows.
+Open **Settings → How To** or click the question mark in the menu bar panel for illustrated examples. The panel groups desktops by monitor. Choose **Create** on an empty row or **Open** on a closed workspace.
 
-A **workspace** is a working arrangement opened on one physical monitor and one macOS desktop. Its accepted layout and window assignments save automatically. A **profile** is an explicitly saved snapshot of layout, appearance, and assigned windows, used as a starting recipe. Neither contains the other. Saving a profile is optional; a workspace can start empty.
+A **workspace** belongs to one desktop on one monitor. SpaceTabs saves its layout and window assignments automatically. A **profile** is a named snapshot you save explicitly. You can start with an empty workspace and save a profile later.
 
-```text
-Monitor + macOS desktop
-    └── one open workspace
-          ├── zone A → window tabs
-          ├── zone B → window tabs
-          └── zone C → window tabs (split layouts)
-
-Saved profile ── Open here ──> workspace
-```
-
-Several workspaces can be saved for the same destination. Only one can be open there at once. Opening another saves/closes the occupant first; its apps remain running. Workspaces on other monitors/desktops stay independent. A particular native app window belongs to only one open workspace.
+A desktop can have one workspace. Each real window can belong to one open workspace at a time. To use the same app in two workspaces at once, open two windows.
 
 ## One monitor for work
 
@@ -31,11 +21,24 @@ Main monitor · Desktop 1 · Work workspace
 
 Optionally save this as a profile called Work. Subsequent workspace changes do not overwrite that named snapshot unless explicitly saved/replaced.
 
-## Two monitors
+## A landscape monitor and a portrait monitor
 
-Create a second workspace on the BenQ using **Workspaces → New workspace on …**. It can have a separate saved profile, such as Music & browsing. The Work profile currently does not combine multiple monitors or select a conditional portrait BenQ variant. Use a second Chrome window for the second workspace.
+On the BenQ card, choose **Create → New Workspace…** on the empty desktop. Settings opens **Monitors and Desktops** with that destination selected. Name the workspace Music & browsing, keep **Two Rows**, and click **Create**.
 
-The in-app portrait illustration shows the requested Spotify-above-Chrome arrangement and labels it **planned**. Two-row templates are not yet implemented; the available templates still use columns. See the [implementation plan](WORKSPACE_PROFILES_PLAN.md).
+```text
+DELL · Work                          BenQ · Music & browsing
+┌───────────┬──────────────────┐      ┌─────────────────┐
+│ A: Notes  │ B: Editor        │      │ A: Spotify      │
+│           │    Chrome 1      │      │                 │
+├───────────┤                  │      ├─────────────────┤
+│ C: Shell  │                  │      │ B: Chrome 2     │
+└───────────┴──────────────────┘      │                 │
+                                      └─────────────────┘
+```
+
+Assign Spotify to A. Hold **Control** and drag the second Chrome window with the **right mouse button** into B on the BenQ. Release the button before Control. If that window already had a tab on the DELL, only its tab moves. The first Chrome window stays on the DELL.
+
+The two rows each use half the available height. To add another row, select the BenQ workspace in Settings and choose **Design → Three Rows**. Drag the vertical arrows to resize the rows.
 
 ## One monitor, two macOS desktops
 
@@ -46,7 +49,7 @@ Same physical monitor
 Desktop 1 → Work workspace      Desktop 2 → Personal workspace
 ```
 
-After restarting SpaceTabs, use **Open here** on each intended native desktop. SpaceTabs does not persist native desktop bindings across app restarts or create macOS desktops.
+After restarting SpaceTabs, return to each desktop and choose **Open** on its monitor card. The saved link identifies the destination. Opening the workspace there restores its controls.
 
 ## Rename a setup
 
@@ -57,9 +60,9 @@ In Settings, use the pencil beside the workspace selector to rename that workspa
 | Action | Result |
 | --- | --- |
 | Show | Raise each zone's selected window without resizing it. |
-| Restore | Repair assigned window positions/sizes and retry missing assigned apps. |
+| Restore Layout | Repair assigned window positions/sizes and retry missing assigned apps. |
 | Show Tabs | Temporarily reveal the SpaceTabs controls. |
-| Open here | Open a saved workspace on the chosen monitor of the current desktop. |
+| Open | Reopen a closed workspace on its linked desktop. |
 | Close workspace | Save it and release its windows, keeping apps running. |
 
 Show and Restore are available for workspaces on the current desktop. Switch to the appropriate macOS desktop to work with another open workspace. See [Monitors](MONITORS.md) and [Configuration](CONFIGURATION.md) for identity and persistence limits.
