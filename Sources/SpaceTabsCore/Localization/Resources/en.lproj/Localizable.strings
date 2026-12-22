@@ -52,7 +52,9 @@
 "Assignment cancelled by a newer action or layout change." = "Assignment cancelled by a newer action or layout change.";
 "Assignment cancelled when Control was released." = "Assignment cancelled when Control was released.";
 "Assignment requested for zone {0}." = "Assignment requested for zone {0}.";
-"At login" = "At login";
+"Startup" = "Startup";
+"Open workspaces when SpaceTabs starts" = "Open workspaces when SpaceTabs starts";
+"Restores each workspace on its desktop, including its saved apps. On a monitor with several desktops, open the first one yourself so SpaceTabs knows which desktop you are on." = "Restores each workspace on its desktop, including its saved apps. On a monitor with several desktops, open the first one yourself so SpaceTabs knows which desktop you are on.";
 "Auto uses the opposite macOS appearance. Background opacity affects only the bar background. Text and zone labels adjust their contrast automatically." = "Auto uses the opposite macOS appearance. Background opacity affects only the bar background. Text and zone labels adjust their contrast automatically.";
 "Auto · Opposite to macOS" = "Auto · Opposite to macOS";
 "Auto-hide tab bars: {0}" = "Auto-hide tab bars: {0}";
@@ -148,7 +150,6 @@
 "Drag to assign" = "Drag to assign";
 "Dropped in {0}; preparing the assignment…" = "Dropped in {0}; preparing the assignment…";
 "Dropped in {0}; waiting for the window capture…" = "Dropped in {0}; waiting for the window capture…";
-"Dropped outside a zone. The window has not moved." = "Dropped outside a zone. The window has not moved.";
 "Edit" = "Edit";
 "Empty Zone" = "Empty Zone";
 "Enable this shortcut" = "Enable this shortcut";
@@ -690,3 +691,18 @@
 "All workspaces. Totals since launch or reset. Timings use the latest 128 samples per stage." = "All workspaces. Totals since launch or reset. Timings use the latest 128 samples per stage.";
 "Copy Measurements" = "Copy Measurements";
 "Reset Measurements" = "Reset Measurements";
+"No active workspace here. Open one on this desktop from the SpaceTabs menu." = "No active workspace here. Open one on this desktop from the SpaceTabs menu.";
+"Window management is paused. Resume it in SpaceTabs and try again." = "Window management is paused. Resume it in SpaceTabs and try again.";
+"Accessibility access is missing. Allow SpaceTabs in System Settings." = "Accessibility access is missing. Allow SpaceTabs in System Settings.";
+"SpaceTabs is busy. Wait for the current operation to finish and try again." = "SpaceTabs is busy. Wait for the current operation to finish and try again.";
+"No zone at this point. Drop inside a highlighted zone." = "No zone at this point. Drop inside a highlighted zone.";
+"To assign a window on another monitor, hold Control and drag it with the right button." = "To assign a window on another monitor, hold Control and drag it with the right button.";
+"Could not capture this window. Start inside a standard app window." = "Could not capture this window. Start inside a standard app window.";
+"The window is no longer available. Bring it to the front and drag it again." = "The window is no longer available. Bring it to the front and drag it again.";
+"Could not transfer this window. Check that both workspaces are open and visible." = "Could not transfer this window. Check that both workspaces are open and visible.";
+"The window refused this size or position. Enlarge the zone or try another one." = "The window refused this size or position. Enlarge the zone or try another one.";
+"This window stays at {0} × {1} pt, but the zone is {2} × {3} pt. Make the window smaller or hide its sidebar, then try again, or enlarge the zone." = "This window stays at {0} × {1} pt, but the zone is {2} × {3} pt. Make the window smaller or hide its sidebar, then try again, or enlarge the zone.";
+"SpaceTabs paused after a failed restore. Use Release to recover the window." = "SpaceTabs paused after a failed restore. Use Release to recover the window.";
+"Could not save this change. Check Diagnostics before trying again." = "Could not save this change. Check Diagnostics before trying again.";
+"This window cannot be arranged. Try a resizable app window." = "This window cannot be arranged. Try a resizable app window.";
+"Could not place this window. Check Diagnostics for details." = "Could not place this window. Check Diagnostics for details.";

@@ -65,7 +65,7 @@ final class AppModel {
     @ObservationIgnored var profileOpening: ((UUID) -> Void)?
     @ObservationIgnored var profileSaved: ((UUID) -> Void)?
     @ObservationIgnored var workspaceCommand: ((SettingsCommand) -> Void)?
-    @ObservationIgnored var transferDraggedWindow: ((WindowSnapshot, Zone, InteractionMeasurement?) -> Bool)?
+    @ObservationIgnored var transferDraggedWindow: ((WindowSnapshot, Zone, WindowDrop) -> Bool)?
     @ObservationIgnored var windowIsEligible: ((WindowSnapshot) -> Bool)?
     @ObservationIgnored weak var discoveryOwner: AppModel?
     @ObservationIgnored var discoveryBundles: (() -> Set<String>)?
@@ -133,14 +133,15 @@ final class AppModel {
     @ObservationIgnored let tabSelectionRunner = TabSelectionRunner()
     var warnings: [String] = [] {
         didSet {
-            for notice in warnings where !oldValue.contains(notice) {
+            // Other workspaces receive the same discovery result; record it once.
+            for notice in warnings where discoveryOwner == nil && !oldValue.contains(notice) {
                 DiagnosticLog.shared.record("warning.warnings", level: "warning", details: ["message": notice])
             }
         }
     }
     var accessibilityNotices: [String] = [] {
         didSet {
-            for notice in accessibilityNotices where !oldValue.contains(notice) {
+            for notice in accessibilityNotices where discoveryOwner == nil && !oldValue.contains(notice) {
                 DiagnosticLog.shared.record(
                     "warning.accessibilityNotices", level: "warning", details: ["message": notice])
             }

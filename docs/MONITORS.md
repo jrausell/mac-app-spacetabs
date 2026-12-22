@@ -50,7 +50,7 @@ Closing an external app or window preserves its slot. Click its **Pending** tab 
 
 The first migration copies the legacy session into a Main workspace and preserves `layout.json` and named profiles. SpaceTabs then saves workspaces in `workspaces.json`.
 
-After restarting, switch to each intended desktop and click **Open** on its monitor card. SpaceTabs remembers the saved desktop link, but must establish which desktop is visible again. If a desktop disappears, look under **Without a Desktop**. Use **Move To** on a closed workspace to choose a free desktop, or delete it.
+SpaceTabs reopens each saved workspace at startup when it can prove which desktop is visible, for example on a monitor with a single desktop. Otherwise click **Open** on the monitor card for the desktop you are viewing. Change this in **Settings → General → Startup**. If a desktop disappears, look under **Without a Desktop**. Use **Move To** on a closed workspace to choose a free desktop, or delete it.
 
 SpaceTabs reads the macOS desktop list from an undocumented preferences file. It never writes that file. If the list is unavailable, the panel reports this instead of guessing desktop identities. While running, SpaceTabs uses AppKit windows to track which open workspaces are visible. See the [desktop probe](DESKTOP_PROBE.md).
 

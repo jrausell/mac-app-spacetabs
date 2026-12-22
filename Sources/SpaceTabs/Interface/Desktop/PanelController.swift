@@ -31,6 +31,7 @@ final class PanelController {
     private var revealAtTopEdge = false
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
+    private var motionMonitors: [Any] = []
     private var menuObservers: [NSObjectProtocol] = []
     private var expiryTask: Task<Void, Never>?
     private var visibilityTargets: [ObjectIdentifier: Bool] = [:]
@@ -40,7 +41,6 @@ final class PanelController {
     func start() {
         guard globalMouseMonitor == nil else { return }
         let mask: NSEvent.EventTypeMask = [
-            .mouseMoved, .leftMouseDragged, .leftMouseUp,
             .leftMouseDown, .rightMouseDown, .otherMouseDown,
         ]
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
@@ -63,6 +63,29 @@ final class PanelController {
             }
             menuObservers.append(token)
         }
+        updateMotionMonitors()
+    }
+
+    /// Pointer movement only matters while a bar can be hovered or the top edge
+    /// can reveal it. Otherwise moving the mouse must not wake SpaceTabs.
+    private func updateMotionMonitors() {
+        let needed =
+            globalMouseMonitor != nil && enabled && visibility.usesTemporaryReveal
+            && (visibility.isVisible || revealAtTopEdge)
+        guard needed == motionMonitors.isEmpty else { return }
+        motionMonitors.forEach(NSEvent.removeMonitor)
+        motionMonitors = []
+        guard needed else { return }
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseUp]
+        motionMonitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+                MainActor.assumeIsolated { self?.handleMouseEvent(event) }
+            },
+            NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
+                MainActor.assumeIsolated { self?.handleMouseEvent(event) }
+                return event
+            },
+        ].compactMap { $0 }
     }
 
     func setTabDragging(_ dragging: Bool) {
@@ -160,6 +183,7 @@ final class PanelController {
             panel.level = tabPanelLevel
             setVisible(panel, visible: enabled && visibility.isVisible, animated: true)
         }
+        updateMotionMonitors()
     }
 
     private var tabPanelLevel: NSWindow.Level {
@@ -232,6 +256,7 @@ final class PanelController {
         visibility.setAutoHide(model.autoHideTabBars, at: now)
         visibility.setKeepFixedBarsBehindWindows(model.tabAppearance.keepFixedBarsBehindWindows)
         if enabled { visibility.showFixed() }
+        updateMotionMonitors()
         for panel in tabPanels { panel.level = tabPanelLevel }
         scheduleExpiry()
         let geometry = model.zoneGeometry(on: screen)
@@ -333,6 +358,7 @@ final class PanelController {
         enabled = false
         edgeLatched = false
         visibility.hide()
+        updateMotionMonitors()
         expiryTask?.cancel()
         expiryTask = nil
         scheduledDeadline = nil

@@ -38,6 +38,10 @@ private actor TestWindows: WindowLayoutAccess, WindowPresentationAccess {
     var staleReadsAfterWrite = 0
     var denyReadsUntilWrite = false
     var rejectedFrame: CGRect?
+    var minimumWidth: CGFloat = 0
+    var sidebarWidth: CGFloat = 0
+    /// The narrower minimum applies only after one more refused write, as during an app's animation.
+    private var foldingWidth: CGFloat = 0
     var invalidPlacement = false
     var timeoutAfterAcceptedWrite = false
     var timeoutAfterAcceptedMinimize = false
@@ -53,12 +57,13 @@ private actor TestWindows: WindowLayoutAccess, WindowPresentationAccess {
     func configure(
         temporary: Int = 0, stale: Int = 0, unreadableBeforeWrite: Bool = false,
         reject: CGRect? = nil, invalidPlacement: Bool = false, writeTimeout: Bool = false,
-        minimizeTimeout: Bool = false, readError: WindowAccessError? = nil
+        minimizeTimeout: Bool = false, readError: WindowAccessError? = nil, minimumWidth: CGFloat = 0
     ) {
         temporaryReadsAfterWrite = temporary
         staleReadsAfterWrite = stale
         denyReadsUntilWrite = unreadableBeforeWrite
         rejectedFrame = reject
+        self.minimumWidth = minimumWidth
         self.invalidPlacement = invalidPlacement
         timeoutAfterAcceptedWrite = writeTimeout
         timeoutAfterAcceptedMinimize = minimizeTimeout
@@ -91,13 +96,24 @@ private actor TestWindows: WindowLayoutAccess, WindowPresentationAccess {
         }
         return state.minimized
     }
+    func setSidebar(_ width: CGFloat) { sidebarWidth = width }
     func cachedFrame(_ id: UUID) -> CGRect? { caches[id] }
+    func collapseSidebar(_ id: UUID) -> Bool {
+        guard sidebarWidth > 0 else { return false }
+        foldingWidth = sidebarWidth
+        sidebarWidth = 0
+        return true
+    }
     func validatePlacement(_ id: UUID) throws { if invalidPlacement { throw unsupported } }
     func writeFrame(_ id: UUID, frame: CGRect) throws {
         frameWrites[id, default: 0] += 1
         if frame == rejectedFrame { throw unsupported }
         let previous = states[id]!
-        states[id] = OriginalWindowState(frame: frame, minimized: previous.minimized)
+        var accepted = frame
+        accepted.size.width = max(frame.width, minimumWidth)
+        minimumWidth -= foldingWidth
+        foldingWidth = 0
+        states[id] = OriginalWindowState(frame: accepted, minimized: previous.minimized)
         pendingErrors[id] = temporaryReadsAfterWrite
         pendingStale[id] = (staleReadsAfterWrite, previous.frame)
         if timeoutAfterAcceptedWrite {
@@ -125,6 +141,10 @@ private actor TestWindows: WindowLayoutAccess, WindowPresentationAccess {
 private func original(_ minimized: Bool = false) -> OriginalWindowState {
     OriginalWindowState(frame: CGRect(x: 50, y: 80, width: 700, height: 600), minimized: minimized)
 }
+private actor WaitCount {
+    private(set) var count = 0
+    func add() { count += 1 }
+}
 private let destination = CGRect(x: 8, y: 74, width: 450, height: 800)
 private func engine(_ backend: TestWindows) -> WindowOperations<TestWindows> {
     WindowOperations(backend: backend, wait: { _ in })
@@ -144,7 +164,9 @@ private func engine(_ backend: TestWindows) -> WindowOperations<TestWindows> {
     let operation = WindowOperations(
         backend: backend,
         wait: { delay in
-            if delay == .milliseconds(300) { await backend.simulateAppFrameRestore(id, frame: fullHeight) }
+            if delay == .milliseconds(100), await backend.writes(id) == 1 {
+                await backend.simulateAppFrameRestore(id, frame: fullHeight)
+            }
         })
     try await operation.execute([.place(id, target)], settling: [id])
     #expect(target.minY == 46 && target.height == 1394)
@@ -169,6 +191,16 @@ private func engine(_ backend: TestWindows) -> WindowOperations<TestWindows> {
     #expect(await backend.writes(id) == 1)
 }
 
+@Test func startupSettlingStopsAtTheFirstUserActionInsteadOfHoldingIt() async throws {
+    let id = UUID()
+    let waits = WaitCount()
+    let operation = WindowOperations(
+        backend: TestWindows([id: original()]), wait: { _ in await waits.add() })
+    try await operation.execute(
+        [.place(id, destination)], settling: [id], isCurrent: { await waits.count < 4 })
+    #expect(await waits.count == 4)
+}
+
 @Test func startupCorrectionFailureRollsBackToTheOriginalFrame() async {
     let id = UUID()
     let before = original()
@@ -176,7 +208,7 @@ private func engine(_ backend: TestWindows) -> WindowOperations<TestWindows> {
     let operation = WindowOperations(
         backend: backend,
         wait: { delay in
-            if delay == .milliseconds(300) {
+            if delay == .milliseconds(100) {
                 await backend.simulateAppFrameRestore(id, frame: before.frame)
                 await backend.configure(reject: destination)
             }
@@ -283,6 +315,7 @@ private func engine(_ backend: TestWindows) -> WindowOperations<TestWindows> {
         try await engine(backend).execute([.place(id, destination)])
         Issue.record("Expected the placement to be rejected.")
     } catch let error as WindowOperationError {
+        #expect(error.cause == .access(.unsupported))
         #expect(error.recoveryStates.isEmpty)
         #expect(error.windowID == id)
     } catch {
@@ -290,6 +323,30 @@ private func engine(_ backend: TestWindows) -> WindowOperations<TestWindows> {
     }
     #expect(await backend.writes(id) == 0)
     #expect(await backend.minimizations(id).isEmpty)
+}
+
+@Test func aWindowThatOnlyNeedsItsSidebarFoldedFitsTheZone() async throws {
+    let id = UUID()
+    let backend = TestWindows([id: original()])
+    await backend.configure(minimumWidth: 600)
+    await backend.setSidebar(200)
+    try await engine(backend).execute([.place(id, destination)])
+    #expect(await backend.state(id).frame == destination)
+}
+
+@Test func minimumWidthRefusalKeepsItsCauseAfterRollingBackTheFrame() async {
+    let id = UUID()
+    let backend = TestWindows([id: original()])
+    await backend.configure(minimumWidth: 600)
+    do {
+        try await engine(backend).execute([.place(id, destination)])
+        Issue.record("The minimum width exceeds the destination width.")
+    } catch let error as WindowOperationError {
+        #expect(error.cause == .frameRejected)
+        #expect(error.refusal == FrameRefusal(window: CGSize(width: 600, height: 800), zone: destination.size))
+        #expect(error.recoveryStates.isEmpty)
+    } catch { Issue.record("Unexpected error \(error)") }
+    #expect(await backend.state(id) == original())
 }
 
 @Test func failedAssignmentRestoresTargetAndLeavesOtherColumnUntouched() async {

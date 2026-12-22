@@ -14,8 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var model: AppModel { workspaces.selected }
     private lazy var monitorsPanel = MonitorsPanelController(workspaces: workspaces)
     private let responsiveness = ResponsivenessMonitor()
-    private let windowDrag = WindowDragController()
-    private let rightDrag = RightButtonDragController()
+    private let dropFeedback = DropFeedback()
+    private lazy var windowDrag = WindowDragController(feedback: dropFeedback)
+    private lazy var rightDrag = RightButtonDragController(feedback: dropFeedback)
     private let quickSwitcher = QuickSwitcher()
     private lazy var settingsHost = SettingsHost(model: model)
     private var environmentTask: Task<Void, Never>?
@@ -194,6 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
+                self?.dropFeedback.clear()
                 self?.workspaces.desktopChanged()
                 self?.desktopMenuBridge.invalidateContext()
             }
@@ -205,6 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let self else { return }
                 let topology = self.currentScreenTopology()
                 guard topology != self.screenTopology else { return }
+                self.dropFeedback.clear()
                 self.screenTopology = topology
                 for model in self.workspaces.models { model.physicalDisplaysChanged(applyLinkedProfile: false) }
                 self.workspaces.updateContexts()

@@ -49,7 +49,7 @@ Same physical monitor
 Desktop 1 → Work workspace      Desktop 2 → Personal workspace
 ```
 
-After restarting SpaceTabs, return to each desktop and choose **Open** on its monitor card. The saved link identifies the destination. Opening the workspace there restores its controls.
+Workspaces reopen when SpaceTabs starts, including their saved apps. A monitor with one desktop needs no action. With several desktops, choose **Open** on the desktop you are viewing; SpaceTabs opens another one when it can tell which desktop you moved to. Turn this off, or start SpaceTabs at login, in **Settings → General → Startup**.
 
 ## Rename a setup
 

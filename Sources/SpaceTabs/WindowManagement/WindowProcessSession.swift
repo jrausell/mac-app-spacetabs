@@ -90,7 +90,8 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
     func validatePlacement(_ id: UUID) throws {
         let element = try element(for: id)
         if (value(element, "AXFullScreen" as CFString) as? Bool) == true {
-            throw WindowError(message: L10n.tr("Leave native full screen before assigning this window."))
+            throw WindowError(
+                message: L10n.tr("Leave native full screen before assigning this window."), cause: .fullScreen)
         }
         for attribute in [kAXPositionAttribute, kAXSizeAttribute, kAXMinimizedAttribute] {
             var settable: DarwinBoolean = false
@@ -107,7 +108,7 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
         if let children = value(element, kAXChildrenAttribute as CFString) as? [AXUIElement],
             children.contains(where: { string($0, kAXRoleAttribute) == kAXSheetRole })
         {
-            throw WindowError(message: L10n.tr("Close this window's dialog before arranging it."))
+            throw WindowError(message: L10n.tr("Close this window's dialog before arranging it."), cause: .dialog)
         }
     }
 
@@ -143,6 +144,29 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
         }
     }
 
+    /// Fold the leading pane of the window's main side-by-side split view,
+    /// as dragging its divider would. Only when another divider keeps content
+    /// beside it, and only through a divider the app marks as settable.
+    func collapseSidebar(_ id: UUID) -> Bool {
+        guard let window = try? element(for: id),
+            let children = value(window, kAXChildrenAttribute as CFString) as? [AXUIElement],
+            let group = children.first(where: { string($0, kAXRoleAttribute) == kAXSplitGroupRole }),
+            let panes = value(group, kAXChildrenAttribute as CFString) as? [AXUIElement]
+        else { return false }
+        let dividers = panes.filter {
+            string($0, kAXRoleAttribute) == kAXSplitterRole
+                && string($0, kAXOrientationAttribute) == kAXVerticalOrientationValue
+        }
+        guard dividers.count > 1, let first = dividers.first,
+            let position = (value(first, kAXValueAttribute as CFString) as? NSNumber)?.doubleValue, position > 1
+        else { return false }
+        var settable: DarwinBoolean = false
+        guard AXUIElementIsAttributeSettable(first, kAXValueAttribute as CFString, &settable) == .success,
+            settable.boolValue
+        else { return false }
+        return AXUIElementSetAttributeValue(first, kAXValueAttribute as CFString, 0 as CFNumber) == .success
+    }
+
     private func cache(_ id: UUID, state: OriginalWindowState) {
         guard var entry = entries[id] else { return }
         let old = entry.snapshot
@@ -160,7 +184,9 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
 
     func captureRightDrag(at point: CGPoint) throws -> DragCapture {
         try Task.checkCancellation()
-        guard AXIsProcessTrusted() else { throw WindowError(message: L10n.tr("Accessibility access is missing.")) }
+        guard AXIsProcessTrusted() else {
+            throw WindowError(message: L10n.tr("Accessibility access is missing."), cause: .access(.permission))
+        }
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.2)
         var hit: AXUIElement?
@@ -191,7 +217,9 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
         defer { AXUIElementSetMessagingTimeout(candidate, 0.75) }
         var pid: pid_t = 0
         guard AXUIElementGetPid(candidate, &pid) == .success, pid == processID else {
-            throw WindowError(message: L10n.tr("The window under the pointer changed during capture."))
+            throw WindowError(
+                message: L10n.tr("The window under the pointer changed during capture."), cause: .access(.invalidWindow)
+            )
         }
         guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
             let bundleID = app.bundleIdentifier, !bundleID.isEmpty,
@@ -209,7 +237,7 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
                     "The gesture requires a standard window. Menus, panels, and dialogs are not supported."))
         }
         let frame = try readFrame(candidate)
-        if let reason = incompatibility(candidate) { throw WindowError(message: reason) }
+        if let issue = incompatibility(candidate) { throw issue }
         let token = UUID()
         dragCandidates[token] = DragCandidate(element: candidate, pid: pid, initial: frame)
         let title = string(candidate, kAXTitleAttribute) ?? app.localizedName ?? L10n.tr("Window")
@@ -237,14 +265,15 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
             let bundleID = app.bundleIdentifier, !bundleID.isEmpty, bundleID != SpaceTabsIdentity.appBundleID,
             bundleID != SpaceTabsIdentity.settingsBundleID
         else {
-            throw WindowError(message: L10n.tr("The dragged window is no longer available."))
+            throw WindowError(
+                message: L10n.tr("The dragged window is no longer available."), cause: .access(.invalidWindow))
         }
         AXUIElementSetMessagingTimeout(candidate.element, 0.2)
         defer { AXUIElementSetMessagingTimeout(candidate.element, 0.75) }
         let state = try readState(candidate.element)
         // Movement was confirmed before showing targets. Native edge tiling
         // may resize a dragged window on mouse-up; that is still a valid drop.
-        if let reason = incompatibility(candidate.element) { throw WindowError(message: reason) }
+        if let issue = incompatibility(candidate.element) { throw issue }
         let exactID =
             entries.first { $0.value.pid == candidate.pid && CFEqual($0.value.element, candidate.element) }?.key
         let number =
@@ -396,10 +425,13 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
     private func element(for id: UUID) throws -> AXUIElement {
         guard AXIsProcessTrusted() else {
             throw WindowError(
-                message: L10n.tr("Accessibility access is not granted. Check SpaceTabs in System Settings."))
+                message: L10n.tr("Accessibility access is not granted. Check SpaceTabs in System Settings."),
+                cause: .access(.permission))
         }
         guard let entry = entries[id] else {
-            throw WindowError(message: L10n.tr("The window is no longer available. Refresh the list."))
+            throw WindowError(
+                message: L10n.tr("The window is no longer available. Refresh the list."), cause: .access(.invalidWindow)
+            )
         }
         return entry.element
     }
@@ -500,7 +532,7 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
                 let id =
                     existing ?? WindowServerWindow.existingID(
                         for: number, pid: app.pid, snapshots: entries.values.map(\.snapshot)) ?? UUID()
-                let reason = incompatibility(element)
+                let reason = incompatibility(element)?.message
                 let identity = WindowIdentity(
                     bundleID: app.bundleID, title: string(element, kAXTitleAttribute) ?? "",
                     document: string(element, kAXDocumentAttribute))
@@ -648,14 +680,15 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
 
     // MARK: - AX attribute access and validation
 
-    private func incompatibility(_ element: AXUIElement) -> String? {
+    private func incompatibility(_ element: AXUIElement) -> WindowError? {
         // Query only attributes advertised by the application through the public AX API.
         var rawNames: CFArray?
         AXUIElementCopyAttributeNames(element, &rawNames)
         if let names = rawNames as? [String], names.contains("AXFullScreen"),
             (value(element, "AXFullScreen" as CFString) as? Bool) == true
         {
-            return L10n.tr("Leave native full screen before assigning this window.")
+            return WindowError(
+                message: L10n.tr("Leave native full screen before assigning this window."), cause: .fullScreen)
         }
         let minimized = value(element, kAXMinimizedAttribute as CFString) as? Bool ?? false
         let attributes =
@@ -669,7 +702,10 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
             var settable: DarwinBoolean = false
             let error = AXUIElementIsAttributeSettable(element, attribute as CFString, &settable)
             if error != .success || !settable.boolValue {
-                return L10n.tr("This app cannot \(description) the window through Accessibility.")
+                let kind: WindowAccessError.Kind = error == .success ? .unsupported : accessKind(error)
+                return WindowError(
+                    message: L10n.tr("This app cannot \(description) the window through Accessibility."),
+                    cause: .access(kind))
             }
         }
         return nil
@@ -739,19 +775,21 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
                 "pid": String(processID), "attribute": attribute, "operation": operation,
                 "axCode": String(error.rawValue), "reason": describe(error),
             ])
-        let kind: WindowAccessError.Kind =
-            switch error {
-            case .cannotComplete: .transient
-            case .noValue: .noValue
-            case .invalidUIElement: .invalidWindow
-            case .apiDisabled: AXIsProcessTrusted() ? .transient : .permission
-            case .attributeUnsupported, .notImplemented, .actionUnsupported: .unsupported
-            case .illegalArgument: .invalidValue
-            default: .other
-            }
         return WindowAccessError(
-            kind, attribute: attribute, code: error.rawValue,
+            accessKind(error), attribute: attribute, code: error.rawValue,
             detail: L10n.tr("Could not \(operation). \(describe(error))"))
+    }
+
+    private func accessKind(_ error: AXError) -> WindowAccessError.Kind {
+        switch error {
+        case .cannotComplete: .transient
+        case .noValue: .noValue
+        case .invalidUIElement: .invalidWindow
+        case .apiDisabled: AXIsProcessTrusted() ? .transient : .permission
+        case .attributeUnsupported, .notImplemented, .actionUnsupported: .unsupported
+        case .illegalArgument: .invalidValue
+        default: .other
+        }
     }
 
     private func describe(_ error: AXError) -> String {

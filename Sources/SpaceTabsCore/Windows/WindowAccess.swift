@@ -19,12 +19,46 @@ public struct WindowAccessError: LocalizedError, Sendable {
     }
 }
 
+/// The size a window kept after refusing a zone, for advice shown to the user.
+public struct FrameRefusal: Equatable, Sendable {
+    public let window: CGSize
+    public let zone: CGSize
+    public init(window: CGSize, zone: CGSize) {
+        self.window = window
+        self.zone = zone
+    }
+}
+
 public struct WindowOperationError: LocalizedError, Sendable {
+    public enum Cause: Equatable, Sendable {
+        case frameRejected
+        case fullScreen, dialog
+        case access(WindowAccessError.Kind)
+        case other
+
+        public init(_ error: Error) {
+            if let operation = error as? WindowOperationError {
+                self = operation.cause
+            } else if let access = error as? WindowAccessError {
+                self = .access(access.kind)
+            } else {
+                self = .other
+            }
+        }
+    }
+
+    public let cause: Cause
     public let message: String
     public var recoveryStates: [UUID: OriginalWindowState]
     public let windowID: UUID?
+    public let refusal: FrameRefusal?
     public var errorDescription: String? { message }
-    public init(message: String, recoveryStates: [UUID: OriginalWindowState] = [:], windowID: UUID? = nil) {
+    public init(
+        message: String, recoveryStates: [UUID: OriginalWindowState] = [:], windowID: UUID? = nil,
+        cause: Cause = .other, refusal: FrameRefusal? = nil
+    ) {
+        self.cause = cause
+        self.refusal = refusal
         self.message = message
         self.recoveryStates = recoveryStates
         self.windowID = windowID
@@ -41,6 +75,13 @@ public protocol WindowAccess: Sendable {
     func validatePlacement(_ id: UUID) async throws
     func writeFrame(_ id: UUID, frame: CGRect) async throws
     func writeMinimized(_ id: UUID, minimized: Bool) async throws
+    /// Folds a leading sidebar so a window can narrow further. Returns
+    /// whether anything changed.
+    func collapseSidebar(_ id: UUID) async -> Bool
+}
+
+extension WindowAccess {
+    public func collapseSidebar(_ id: UUID) async -> Bool { false }
 }
 
 public enum WindowCommand: Sendable {

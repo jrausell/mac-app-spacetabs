@@ -15,13 +15,18 @@ public struct ZoneDragState: Sendable {
         tracking = true
     }
     public mutating func update(pointer: CGPoint, modifierHeld: Bool, windowMoved: Bool, zones: [Zone: CGRect]) {
+        modifiersChanged(held: modifierHeld)
         guard tracking else { return }
         dragging = true
-        self.modifierHeld = modifierHeld
         confirmedWindowMove = confirmedWindowMove || windowMoved
         hovered = isVisible ? Zone.allCases.first { zones[$0]?.contains(pointer) == true } : nil
     }
     public mutating func modifiersChanged(held: Bool) {
+        guard tracking else { return }
+        if dragging && modifierHeld && !held {
+            cancel()
+            return
+        }
         modifierHeld = held
         if !held { hovered = nil }
     }

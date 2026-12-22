@@ -97,6 +97,18 @@ private func records(_ url: URL) throws -> [[String: Any]] {
     #expect(Double(end["seconds"] ?? "") != nil)
 }
 
+@Test func fastFrequentOperationsStayOutOfTheLogButHungOnesAreReported() throws {
+    let directory = logDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let log = DiagnosticLog(directory: directory, name: "test")
+    DiagnosticOperation("scan", minimum: .seconds(60), log: log).finish()
+    DiagnosticOperation("scan", minimum: .zero, log: log).finish()
+    let hung = DiagnosticOperation("scan", minimum: .seconds(60), log: log)
+    hung.reportSlowIfNeeded()
+    log.flush()
+    #expect(try records(log.url).map { $0["event"] as? String } == ["operation.end", "operation.slow"])
+}
+
 @Test func responsivenessReportsOnceRecoversAndDoesNotFloodMainQueue() {
     var state = ResponsivenessState()
     #expect(state.tick(at: 0).sendHeartbeat)

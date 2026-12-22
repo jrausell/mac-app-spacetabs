@@ -209,9 +209,11 @@ import Testing
     let before = try store.load()
     var placed = false
     var undone = false
+    var issues: [DropIssue] = []
+    func newDrop() -> WindowDrop { WindowDrop { issues.append($0) } }
     func attempt() async throws {
         try await coordinator.transfer(
-            dragged, from: source, to: target, zone: .b,
+            dragged, from: source, to: target, zone: .b, drop: newDrop(),
             place: {
                 placed = true
                 #expect(!target.model.eligibleWindow(dragged))
@@ -223,7 +225,7 @@ import Testing
     source.model.paused = false
     await #expect(throws: ConfigurationError.self) {
         try await coordinator.transfer(
-            dragged, from: source, to: target, zone: .b,
+            dragged, from: source, to: target, zone: .b, drop: newDrop(),
             place: {
                 throw ConfigurationError("Placement rejected")
             }, undo: { undone = true })
@@ -236,8 +238,18 @@ import Testing
     try FileManager.default.createDirectory(at: store.url, withIntermediateDirectories: false)
     await #expect(throws: (any Error).self) { try await attempt() }
     #expect(placed && undone)
+    #expect(issues == [.storage])
+    await #expect(throws: WindowError.self) {
+        try await coordinator.transfer(
+            dragged, from: source, to: target, zone: .b, drop: newDrop(), place: {},
+            undo: { throw WindowError(message: "Restore refused", cause: .frameRejected) })
+    }
+    #expect(issues == [.storage, .recovery])
+    #expect(source.model.paused && !target.model.paused)
+    #expect(source.model.tabs.zone(of: dragged.id) == .b && target.model.tabs.zone(of: dragged.id) == nil)
     #expect(source.model.originals[dragged.id] == original && target.model.originals.isEmpty)
     #expect(source.reserved.contains(dragged.id) && target.reserved.isEmpty)
+    source.model.paused = false
     try FileManager.default.removeItem(at: store.url)
     try FileManager.default.moveItem(at: backup, to: store.url)
     undone = false

@@ -92,7 +92,7 @@ import Testing
     let old = Data(#"{"shortcuts":[],"zoneNames":[],"profiles":[]}"#.utf8)
     // Zone-keyed dictionaries use Codable's alternating key/value array.
     var value = try JSONDecoder().decode(UserPreferences.self, from: old)
-    #expect(value.controlRightDrag && value.displayProfiles.isEmpty)
+    #expect(value.controlRightDrag && value.openWorkspacesAtLaunch && value.displayProfiles.isEmpty)
     let profile = WorkspaceProfile(name: "Laptop", layout: PersistedLayout(), zoneNames: [:])
     value.profiles = [profile]
     value.displayProfiles["display:1920x1080"] = profile.id
@@ -113,8 +113,10 @@ import Testing
 }
 
 @Test func filteredRightDragAcceptsQuartzMouseMovedAsWellAsDraggedEvents() {
-    #expect(RightDragState.eventTypes.contains(.mouseMoved))
-    #expect(RightDragState.eventTypes.contains(.rightMouseDragged))
+    #expect(RightDragState.motionEventTypes.contains(.mouseMoved))
+    #expect(RightDragState.buttonEventTypes.contains(.rightMouseDragged))
+    // The permanent filter must never sit in the path of ordinary pointer movement.
+    #expect(!RightDragState.buttonEventTypes.contains(.mouseMoved))
     var state = RightDragState()
     let zones: [Zone: CGRect] = [
         .a: .init(x: -1000, y: -400, width: 250, height: 900), .b: .init(x: -750, y: -400, width: 750, height: 900),

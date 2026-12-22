@@ -13,9 +13,8 @@ public protocol WindowFocusAccess: Sendable {
 public struct WindowFocusOperations<Backend: WindowFocusAccess>: Sendable {
     private let backend: Backend
     private let wait: @Sendable (Duration) async throws -> Void
-    private let delays: [Duration] = [
-        .zero, .milliseconds(20), .milliseconds(40), .milliseconds(80), .milliseconds(160), .milliseconds(320),
-    ]
+    /// Short steps first: most apps confirm within 100 ms. The total stays at 620 ms.
+    private let delays: [Duration] = [0, 10, 10, 15, 15, 20, 30, 40, 60, 100, 160, 160].map { .milliseconds($0) }
     public init(
         backend: Backend, wait: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {

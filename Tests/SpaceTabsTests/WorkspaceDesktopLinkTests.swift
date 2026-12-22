@@ -31,6 +31,36 @@ import Testing
     #expect(MonitorsPanelController.currentDesktop(desktops, linkedHere: "gone", away: ["one", "two"]) == "three")
 }
 
+@MainActor @Test func startupOpensOnlyClosedWorkspacesOnAProvenDesktop() {
+    func desktop(_ id: String, _ workspace: UUID, open: Bool = false, current: Bool) -> DesktopMenuCard {
+        DesktopMenuCard(
+            id: id, number: 1,
+            workspace: WorkspaceMenuCard(
+                summary: WorkspaceSummary(
+                    id: workspace, name: id, displayName: "", isOpen: open, isHere: open, desktopID: id,
+                    profileID: nil),
+                template: .twoColumns, ratio: 0.5, rowRatio: 0.5, canRestore: false),
+            isCurrent: current)
+    }
+    func monitor(_ id: String, _ desktops: [DesktopMenuCard]?) -> MonitorMenuCard {
+        MonitorMenuCard(id: id, name: id, frame: .zero, isMain: false, desktops: desktops, unlinkedHere: nil)
+    }
+    let ready = UUID()
+    let unproven = UUID()
+    let open = UUID()
+    let closedByUser = UUID()
+    let overview = DesktopOverview(monitors: [
+        monitor("DELL", [desktop("one", ready, current: true)]),
+        monitor("BENQ", [desktop("two", unproven, current: false)]),
+        monitor("TV", [desktop("three", open, open: true, current: true)]),
+        monitor("LG", [desktop("four", closedByUser, current: true)]),
+        monitor("Unknown", nil),
+    ])
+    let targets = WorkspaceCoordinator.launchTargets([ready, unproven, open], overview: overview)
+    #expect(targets.map(\.id) == [ready])
+    #expect(targets.first?.display == "DELL" && targets.first?.desktop == "one")
+}
+
 @MainActor @Test func portraitWorkspaceDraftKeepsItsDestinationAcrossSettingsAndRejectsOtherDesktops() throws {
     let monitor = MonitorMenuCard(
         id: "display", name: "BenQ", frame: .init(x: -1080, y: 0, width: 1080, height: 1920),

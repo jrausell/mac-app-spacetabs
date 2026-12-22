@@ -4,7 +4,7 @@ import SpaceTabsCore
 extension AppModel {
     func perform(
         allowPaused: Bool = false, duringDiscovery: Bool = false, allowUnavailableDisplay: Bool = false,
-        drop: InteractionMeasurement? = nil, file: String = #fileID, function: String = #function, line: Int = #line,
+        drop: WindowDrop? = nil, file: String = #fileID, function: String = #function, line: Int = #line,
         _ work: @escaping @MainActor () async throws -> Void
     ) {
         guard
@@ -12,7 +12,7 @@ extension AppModel {
                 allowPaused: allowPaused, duringDiscovery: duringDiscovery,
                 allowUnavailableDisplay: allowUnavailableDisplay)
         else {
-            drop?.finish(.rejected)
+            drop?.reject(dropBlocker ?? .busy)
             return
         }
         busy = true
@@ -24,10 +24,10 @@ extension AppModel {
                 try await restoreZoom()
                 try await work()
             } catch is CancellationError {
-                drop?.finish(.cancelled)
+                drop?.cancel()
                 DiagnosticLog.shared.record("operation.cancelled", details: ["operation": function])
             } catch {
-                drop?.finish(.rejected)
+                drop?.reject(.failure(error))
                 DiagnosticLog.shared.failure(
                     error, operation: function, details: diagnosticContext, file: file, function: function, line: line)
                 if let failure = error as? WindowError, !failure.recoveryStates.isEmpty { paused = true }

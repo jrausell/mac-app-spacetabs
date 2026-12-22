@@ -200,6 +200,7 @@ import SpaceTabsCore
         case .reorderTab(let id, let zone, let before): model.reorderTab(id, to: zone, before: before)
         case .language(let language): model.setLanguage(language)
         case .rightDrag(let enabled): model.setRightDrag(enabled)
+        case .openWorkspacesAtLaunch(let enabled): model.setOpenWorkspacesAtLaunch(enabled)
         case .resetPreferences: model.resetUserPreferences()
         case .binding(let id, let binding): model.setShortcut(id, binding: binding)
         case .resetBindings: model.resetShortcutBindings()

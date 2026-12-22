@@ -96,7 +96,7 @@ Assigning a closed app saves a rule without launching it. Compatible windows can
 2. Choose **Create → New Workspace…**. Settings opens with the destination selected. Enter a name and choose a layout. A portrait display starts with **Two Rows** at 50/50.
 3. Click **Create**. Hold **Control** and drag a window with the **right mouse button** into a highlighted zone. Release the button before Control to move and resize the window.
 
-You can also start from an available profile. Each desktop has room for one workspace. After restarting SpaceTabs, choose **Open** on each workspace's desktop. See the [two-monitor example](docs/HOW_TO.md#a-landscape-monitor-and-a-portrait-monitor) and [monitor guide](docs/MONITORS.md).
+You can also start from an available profile. Each desktop has room for one workspace. Workspaces reopen when SpaceTabs starts; on a monitor with several desktops, choose **Open** on the first one. See the [two-monitor example](docs/HOW_TO.md#a-landscape-monitor-and-a-portrait-monitor) and [monitor guide](docs/MONITORS.md).
 
 ## Get started
 
@@ -133,7 +133,7 @@ Scripts/build.sh release
 4. Tap **Control + Option + Command** together, then release all three to show the tab bars and switch tabs.
 5. Optionally save a named snapshot in **Profiles**. Use **Release** when you want a window back outside the layout.
 
-For an external screen, see [Profiles and monitors](docs/MONITORS.md). Use **Monitors and Desktops** to create a separate workspace on each monitor and desktop. After restarting SpaceTabs, open each workspace on its desktop.
+For an external screen, see [Profiles and monitors](docs/MONITORS.md). Use **Monitors and Desktops** to create a separate workspace on each monitor and desktop. Workspaces reopen at startup unless you turn that off in Settings → General.
 
 ## Default controls
 
@@ -156,7 +156,9 @@ For an external screen, see [Profiles and monitors](docs/MONITORS.md). Use **Mon
 | Fill a window's own zone | Double-click its tab |
 | Restore the selected windows in all zones | Command-Tab to SpaceTabs or click its Dock icon |
 
-Control + right-drag is optional. It shows an outline after identifying the source window and moves the real window on release. Drop a managed window into a zone on another monitor to transfer its tab between open workspaces. Release Control before the button to cancel. While enabled, Control + right-click is reserved for this gesture; normal right-click remains available. See [Troubleshooting](docs/TROUBLESHOOTING.md) if it does not respond.
+Control + right-drag is optional. Once SpaceTabs identifies the window, the outline follows the pointer and the highlighted zone shows its monitor and workspace. Release the right button to place the window or release Control first to cancel. Drop a managed window into a zone on another monitor to transfer its tab between open workspaces.
+
+If SpaceTabs [rejects the drop](docs/TROUBLESHOOTING.md#a-drop-was-rejected), a short notice near the pointer explains what to try next. Normal right-click remains available. If the gesture does not respond, check the [mouse filter and permissions](docs/TROUBLESHOOTING.md#control--right-drag-does-nothing).
 
 Tap and release Control + Option + Command together to show tabs with one hand. Typing, clicking, scrolling, or adding Shift cancels the tap. Existing custom shortcuts stay unchanged; choose **Modifiers only** in the shortcut editor to configure a modifier tap. Other apps can also observe these modifiers, so no combination is guaranteed exclusive.
 

@@ -9,16 +9,22 @@ public final class DiagnosticOperation: Sendable {
     private let started = ContinuousClock.now
     private let state = Mutex((finished: false, slowReported: false))
     private let timer: DispatchSourceTimer
+    private let minimum: Duration?
 
+    /// With `minimum`, only operations that last at least that long are recorded, so frequent
+    /// fast work does not push older problems out of the bounded log.
     public init(
-        _ name: String, details: [String: String] = [:], log: DiagnosticLog = .shared,
+        _ name: String, details: [String: String] = [:], minimum: Duration? = nil, log: DiagnosticLog = .shared,
         file: String = #fileID, function: String = #function, line: Int = #line
     ) {
         self.log = log
+        self.minimum = minimum
         self.details = details.merging(["operation": name, "id": UUID().uuidString]) { _, new in new }
         source = (file, function, line)
         timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
-        log.record("operation.begin", details: self.details, file: file, function: function, line: line)
+        if minimum == nil {
+            log.record("operation.begin", details: self.details, file: file, function: function, line: line)
+        }
         timer.schedule(deadline: .now() + 10)
         timer.setEventHandler { [weak self] in self?.reportSlowIfNeeded() }
         timer.resume()
@@ -46,7 +52,9 @@ public final class DiagnosticOperation: Sendable {
             })
         else { return }
         timer.cancel()
-        let duration = started.duration(to: .now).components
+        let elapsed = started.duration(to: .now)
+        if let minimum, elapsed < minimum { return }
+        let duration = elapsed.components
         var fields = details
         fields["seconds"] = String(Double(duration.seconds) + Double(duration.attoseconds) / 1e18)
         log.record("operation.end", details: fields, file: source.file, function: source.function, line: source.line)

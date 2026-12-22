@@ -11,9 +11,10 @@ public struct RightDragState: Sendable {
     public var tracking: Bool { origin != nil }
     public var isVisible: Bool { tracking && dragged && !cancelled }
     public init() {}
-    public static let eventTypes: [CGEventType] = [
-        .rightMouseDown, .rightMouseDragged, .mouseMoved, .rightMouseUp, .flagsChanged,
-    ]
+    public static let buttonEventTypes: [CGEventType] = [.rightMouseDown, .rightMouseDragged, .rightMouseUp]
+    /// Only needed during a gesture. An active filter for these delays every
+    /// pointer move on the Mac, so it must stay off the rest of the time.
+    public static let motionEventTypes: [CGEventType] = [.mouseMoved, .flagsChanged]
     /// A filtered mouse-down can leave motion classified as mouseMoved.
     /// Samples must come from Quartz, not AppKit's cached mouse location.
     @discardableResult public mutating func receiveMotion(_ type: CGEventType, pointer: CGPoint, controlHeld: Bool)

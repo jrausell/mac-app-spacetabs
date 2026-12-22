@@ -3,19 +3,21 @@ import Foundation
 public struct UserPreferences: Codable, Equatable, Sendable {
     public var language: AppLanguage = .automatic
     public var controlRightDrag = true
+    public var openWorkspacesAtLaunch = true
     public var displayProfiles: [String: UUID] = [:]
     public var shortcuts: [UInt32: ShortcutBinding] = [:]
     public var zoneNames: [Zone: String] = [:]
     public var profiles: [WorkspaceProfile] = []
     public init() {}
     private enum CodingKeys: String, CodingKey {
-        case language, controlRightDrag, displayProfiles, shortcuts, zoneNames, profiles
+        case language, controlRightDrag, openWorkspacesAtLaunch, displayProfiles, shortcuts, zoneNames, profiles
     }
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         language = try values.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .automatic
         displayProfiles = try values.decodeIfPresent([String: UUID].self, forKey: .displayProfiles) ?? [:]
         controlRightDrag = try values.decodeIfPresent(Bool.self, forKey: .controlRightDrag) ?? true
+        openWorkspacesAtLaunch = try values.decodeIfPresent(Bool.self, forKey: .openWorkspacesAtLaunch) ?? true
         shortcuts = try values.decodeIfPresent([UInt32: ShortcutBinding].self, forKey: .shortcuts) ?? [:]
         zoneNames = try values.decodeIfPresent([Zone: String].self, forKey: .zoneNames) ?? [:]
         profiles = try values.decodeIfPresent([WorkspaceProfile].self, forKey: .profiles) ?? []

@@ -68,7 +68,9 @@ import Testing
     let refused = InteractionMeasurement(.rightDrag, recorder: recorder)
     refused.dropped(at: 4)
     model.paused = true
-    model.perform(drop: refused) { Issue.record("A paused workspace must reject placement") }
+    model.trusted = true
+    let drop = WindowDrop(measurement: refused) { issue in #expect(issue == .paused) }
+    model.perform(drop: drop) { Issue.record("A paused workspace must reject placement") }
     let samples = recorder.samples
     #expect(samples.drags.accepted == 1 && samples.drags.rejected == 1 && samples.drags.cancelled == 1)
     #expect(samples.preview.milliseconds == [125])

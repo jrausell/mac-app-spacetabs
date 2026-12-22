@@ -4,6 +4,8 @@ import SwiftUI
 
 @MainActor
 final class WindowDragController {
+    private let feedback: DropFeedback
+    private var drawScheduled = false
     private weak var model: AppModel?
     var modelAtPoint: ((CGPoint) -> AppModel?)?
     private var globalMonitor: Any?
@@ -20,11 +22,9 @@ final class WindowDragController {
     private var displayedHover: Zone?
     private var displayedFrames: [Zone: CGRect] = [:]
 
-    private var available: Bool {
-        guard let model else { return false }
-        return model.trusted && !model.managementSuspended && !model.terminating && !model.demo
-            && !model.resizingColumns
-    }
+    init(feedback: DropFeedback) { self.feedback = feedback }
+
+    private var available: Bool { model != nil && model?.dropBlocker == nil }
     private var frames: [Zone: CGRect] {
         guard let model, let screen = model.screen else { return [:] }
         return model.zoneGeometry(on: screen).mapValues { $0.content.union($0.bar) }
@@ -57,6 +57,9 @@ final class WindowDragController {
     }
 
     private func handle(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown {
+            feedback.clear()
+        }
         if event.type == .leftMouseDown, let modelAtPoint { model = modelAtPoint(NSEvent.mouseLocation) }
         guard available else {
             cancel()
@@ -72,7 +75,7 @@ final class WindowDragController {
             state.update(
                 pointer: NSEvent.mouseLocation, modifierHeld: modifierHeld(event.modifierFlags), windowMoved: false,
                 zones: frames)
-            draw()
+            scheduleDraw()
             probeIfNeeded()
         case .flagsChanged:
             guard state.tracking else { return }
@@ -87,7 +90,7 @@ final class WindowDragController {
                     zones: frames)
                 probeIfNeeded()
             }
-            draw()  // Releasing the chord hides targets before mouse-up.
+            scheduleDraw()
         case .leftMouseUp:
             finish(event)
         case .rightMouseDown:
@@ -144,6 +147,8 @@ final class WindowDragController {
                 pointer: NSEvent.mouseLocation, modifierHeld: modifierHeld(event.modifierFlags), windowMoved: false,
                 zones: frames)
         }
+        let point = NSEvent.mouseLocation
+        let explicitDrop = state.isVisible && modifierHeld(event.modifierFlags)
         let destination = state.end(modifierHeld: modifierHeld(event.modifierFlags))
         let destinationFrame = destination.flatMap { frames[$0] }
         let token = candidate
@@ -151,13 +156,17 @@ final class WindowDragController {
         session = UUID()
         probeTask?.cancel()
         probeTask = nil
-        hide()
+        scheduleDraw()
         guard let token, let model else { return }
         let manager = model.windowManager
         guard let destination else {
             Task { await manager.discardDragCandidate(token) }
+            if explicitDrop {
+                feedback.request(at: point).reject(.missedTarget(modelAtPoint?(point), nativeSource: model))
+            }
             return
         }
+        let request = feedback.request(at: point)
         let desktop = model.desktopRevision
         dropTask = Task { [weak self, weak model] in
             do {
@@ -180,15 +189,26 @@ final class WindowDragController {
                 guard !Task.isCancelled, available, model.desktopRevision == desktop,
                     frames[destination] == destinationFrame
                 else { return }
-                model.assignDraggedWindow(snapshot, to: destination)
+                model.assignDraggedWindow(snapshot, to: destination, drop: request)
             } catch is CancellationError {
                 await manager.discardDragCandidate(token)
+                if !Task.isCancelled { request.reject(.stale) }
             } catch {
                 await manager.discardDragCandidate(token)
                 if !Task.isCancelled {
+                    request.reject(.failure(error, fallback: .stale))
                     model?.message = L10n.tr("Could not assign the dragged window: \(error.localizedDescription)")
                 }
             }
+        }
+    }
+
+    private func scheduleDraw() {
+        guard !drawScheduled else { return }
+        drawScheduled = true
+        Task { @MainActor [weak self] in
+            self?.drawScheduled = false
+            self?.draw()
         }
     }
 
@@ -229,8 +249,7 @@ final class WindowDragController {
                 panel.setAccessibilityElement(false)
                 panels[zone] = panel
             }
-            panel.contentView = NSHostingView(
-                rootView: ZoneDropOverlay(zone: zone, highlighted: state.hovered == zone, destination: model))
+            ZoneDropOverlay(zone: zone, highlighted: state.hovered == zone, destination: model).show(in: panel)
             if panel.frame != frame { panel.setFrame(frame, display: true) }
             if !panel.isVisible { panel.orderFrontRegardless() }
         }
@@ -259,9 +278,10 @@ final class WindowDragController {
             Task { await manager.discardDragCandidate(candidate) }
         }
         candidate = nil
-        hide()
+        if !displayedFrames.isEmpty { scheduleDraw() }
     }
     func stop() {
+        feedback.clear()
         cancel()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
@@ -286,6 +306,15 @@ struct ZoneDropOverlay: View {
         zoneLabel = destination.zoneLabel(zone)
         location = [destination.screen?.localizedName ?? "", destination.workspaceName]
             .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Updates the panel's existing view, so crossing zones does not rebuild it.
+    @MainActor func show(in panel: NSPanel) {
+        if let host = panel.contentView as? NSHostingView<Self> {
+            host.rootView = self
+        } else {
+            panel.contentView = NSHostingView(rootView: self)
+        }
     }
 
     var body: some View {

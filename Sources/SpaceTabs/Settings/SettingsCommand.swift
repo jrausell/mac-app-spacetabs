@@ -33,6 +33,7 @@ enum SettingsCommand: Codable {
     case zoom, openSwitcher
     case reorderTab(UUID, Zone, UUID?)
     case rightDrag(Bool)
+    case openWorkspacesAtLaunch(Bool)
     case language(AppLanguage)
     case resetPreferences
     case binding(UInt32, ShortcutBinding)

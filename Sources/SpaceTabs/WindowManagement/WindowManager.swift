@@ -28,7 +28,9 @@ actor WindowManager: WindowLayoutAccess, WindowFocusAccess, WindowPresentationAc
     }
     private func owner(_ id: UUID) throws -> WindowProcessSession {
         guard !stopped, let pid = owners[id], let session = sessions[pid] else {
-            throw WindowOperationError(message: L10n.tr("The window is no longer available. Refresh the list."))
+            throw WindowOperationError(
+                message: L10n.tr("The window is no longer available. Refresh the list."),
+                cause: .access(.invalidWindow))
         }
         return session
     }
@@ -51,7 +53,9 @@ actor WindowManager: WindowLayoutAccess, WindowFocusAccess, WindowPresentationAc
         let interval = signposter.beginInterval("Discovery", id: signposter.makeSignpostID())
         let serverWindows = await windowServerCatalog.windows()
         let results = await BoundedWorkPool.map(work, limit: 3) { app, worker in
-            let trace = DiagnosticOperation("discovery.app", details: ["pid": String(app.pid), "bundle": app.bundleID])
+            let trace = DiagnosticOperation(
+                "discovery.app", details: ["pid": String(app.pid), "bundle": app.bundleID],
+                minimum: .milliseconds(250))
             defer { trace.finish() }
             let started = ContinuousClock.now
             let result = await worker.scan(apps: [app], serverWindows: serverWindows)
@@ -172,6 +176,10 @@ actor WindowManager: WindowLayoutAccess, WindowFocusAccess, WindowPresentationAc
         try await owner(id).writeMinimized(id, minimized: minimized)
     }
     func writeFrame(_ id: UUID, frame: CGRect) async throws { try await owner(id).writeFrame(id, frame: frame) }
+    func collapseSidebar(_ id: UUID) async -> Bool {
+        guard let session = try? owner(id) else { return false }
+        return await session.collapseSidebar(id)
+    }
     func prepareFocus(_ id: UUID) async throws { try await owner(id).prepareFocus(id) }
     func preparePresentation(_ id: UUID) async throws { try await owner(id).preparePresentation(id) }
     func requestActivation(_ id: UUID) async -> Bool { (try? await owner(id).requestActivation(id)) ?? false }
@@ -193,7 +201,9 @@ private actor WindowProcessLocator {
     nonisolated let executor = AXQueueExecutor(label: "dev.spacetabs.ax.hit-test")
     nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
     func process(at point: CGPoint) throws -> Int32 {
-        guard AXIsProcessTrusted() else { throw WindowError(message: L10n.tr("Accessibility access is missing.")) }
+        guard AXIsProcessTrusted() else {
+            throw WindowError(message: L10n.tr("Accessibility access is missing."), cause: .access(.permission))
+        }
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.2)
         var hit: AXUIElement?

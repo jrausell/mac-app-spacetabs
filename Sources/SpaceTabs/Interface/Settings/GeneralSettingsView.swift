@@ -29,7 +29,7 @@ struct GeneralSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 }
                 SettingsCard(
-                    title: L10n.tr("At login"), subtitle: L10n.tr("Have your zones ready when you start your Mac.")
+                    title: L10n.tr("Startup"), subtitle: L10n.tr("Have your zones ready when you start your Mac.")
                 ) {
                     Toggle(
                         L10n.tr("Launch SpaceTabs at login"),
@@ -51,6 +51,20 @@ struct GeneralSettingsView: View {
                         Spacer()
                         Button(L10n.tr("Login Items…")) { model.openLoginSettings() }
                     }
+                    Divider()
+                    Toggle(
+                        L10n.tr("Open workspaces when SpaceTabs starts"),
+                        isOn: Binding(
+                            get: { model.preferences.openWorkspacesAtLaunch },
+                            set: { model.setOpenWorkspacesAtLaunch($0) })
+                    )
+                    .toggleStyle(.switch)
+                    Text(
+                        L10n.tr(
+                            "Restores each workspace on its desktop, including its saved apps. On a monitor with several desktops, open the first one yourself so SpaceTabs knows which desktop you are on."
+                        )
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
                 }
                 SettingsCard(
                     title: L10n.tr("Desktop context menu"),

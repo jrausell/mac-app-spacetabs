@@ -15,6 +15,12 @@ extension AppModel {
         value.controlRightDrag = enabled
         if commitPreferences(value) { layoutChanged() }
     }
+    func setOpenWorkspacesAtLaunch(_ enabled: Bool) {
+        if sendToManager(.openWorkspacesAtLaunch(enabled)) { return }
+        var value = preferences
+        value.openWorkspacesAtLaunch = enabled
+        commitPreferences(value)
+    }
     func zoneLabel(_ zone: Zone) -> String {
         let name = preferences.zoneNames[zone, default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? zone.title : "\(zone.title) · \(name)"

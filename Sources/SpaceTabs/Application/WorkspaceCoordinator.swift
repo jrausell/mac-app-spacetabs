@@ -39,6 +39,10 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
     private var transitionTask: Task<Void, Never>?
     private var discoveryRevision = 0
     private var contextRevision = 0
+    /// Saved workspaces not opened yet in this run, and the last situation that could not place them.
+    private var awaitingLaunch = Set<UUID>()
+    private var unresolvedLaunch: LaunchContext?
+    private var launchTask: Task<Void, Never>?
     var registryChanged: () -> Void = {}
     var presentationChanged: (AppModel) -> Void = { _ in }
     var selectionChanged: (AppModel) -> Void = { _ in }
@@ -62,8 +66,8 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
                 discovery.applicationAssignments = []
                 discovery.pendingAutomaticProfile = nil
                 discovery.saveWorkspaceLayout = { _, _ in }
-                // Rebinding is explicit after restart; never guess a native desktop.
                 for record in saved.records { _ = makeRuntime(record) }
+                awaitingLaunch = Set(saved.records.filter { $0.desktopID != nil }.map(\.id))
                 if let first = saved.records.first { select(first.id) }
             } else {
                 var record = WorkspaceRecord(
@@ -99,7 +103,15 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
                     $0.pendingTabs.map { $0.identity.bundleID } + $0.applicationAssignments.map(\.bundleID)
                 } ?? [])
         }
-        discovery.discoveryPublished = { [weak self] result, full in self?.publish(result, full: full) }
+        discovery.discoveryPublished = { [weak self] result, full in
+            guard let self else { return }
+            publish(result, full: full)
+            guard !awaitingLaunch.isEmpty else { return }
+            Task { [weak self] in
+                await self?.discovery.scanTask?.value
+                self?.openWorkspacesAwaitingLaunch()
+            }
+        }
         discovery.focusPublished = { [weak self] id in
             guard let self else { return }
             for model in models where model !== discovery { model.adoptFocus(id) }
@@ -113,6 +125,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
 
     private func commit(_ next: WorkspaceDocument) throws {
         guard !blocked else { throw ConfigurationError(L10n.tr("Workspace storage is unavailable.")) }
+        guard next != document else { return }
         try store.save(next)
         document = next
     }
@@ -168,8 +181,8 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         model.profileOpening = { [weak self] id in self?.changeProfile(record.id, to: id) }
         model.profileSaved = { [weak self] id in self?.bindSavedProfile(id, workspace: record.id) }
         model.workspaceCommand = { [weak self] command in self?.handle(command) }
-        model.transferDraggedWindow = { [weak self] window, zone, measurement in
-            self?.beginTransfer(window, to: record.id, zone: zone, measurement: measurement) ?? false
+        model.transferDraggedWindow = { [weak self] window, zone, drop in
+            self?.beginTransfer(window, to: record.id, zone: zone, drop: drop) ?? false
         }
         model.windowIsEligible = { [weak self] window in self?.eligible(window, for: record.id) ?? false }
         if model !== discovery {
@@ -300,42 +313,115 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             return
         }
         changing = true
-        let context = contextRevision
         Task { [weak self] in
             guard let self else { return }
             defer { changing = false }
-            if let occupied = occupant(on: screen), occupied != id {
-                guard await closeRuntime(occupied) else { return }
+            if await attachSaved(id, runtime, on: screen, desktop: desktop) { restore(id) }
+        }
+    }
+
+    /// Opens a saved workspace without its final restore. False when it could not be opened or the
+    /// desktop changed meanwhile.
+    private func attachSaved(_ id: UUID, _ runtime: Runtime, on screen: NSScreen, desktop: String) async -> Bool {
+        let context = contextRevision
+        if let occupied = occupant(on: screen), occupied != id {
+            guard await closeRuntime(occupied) else { return false }
+        }
+        guard !runtime.model.spaceTransitioning, contextRevision == context else { return false }
+        do {
+            var next = document
+            guard let index = next.records.firstIndex(where: { $0.id == id }) else { return false }
+            next.records[index].displayID = AppModel.stableDisplayID(screen)
+            next.records[index].layout.screenID = AppModel.screenID(screen)
+            guard let linked = Self.linking(next, id, desktop: desktop, display: AppModel.stableDisplayID(screen))
+            else {
+                selected.message = L10n.tr("This desktop already has a workspace.")
+                return false
             }
-            guard !runtime.model.spaceTransitioning, contextRevision == context else { return }
-            do {
-                var next = document
-                guard let index = next.records.firstIndex(where: { $0.id == id }) else { return }
-                next.records[index].displayID = AppModel.stableDisplayID(screen)
-                next.records[index].layout.screenID = AppModel.screenID(screen)
-                guard let linked = Self.linking(next, id, desktop: desktop, display: AppModel.stableDisplayID(screen))
-                else {
-                    selected.message = L10n.tr("This desktop already has a workspace.")
-                    return
+            next = linked
+            try commit(next)
+            awaitingLaunch.remove(id)
+            runtime.model.loadConfiguration()
+            attach(runtime, to: screen)
+            select(id)
+            render(runtime)
+            runtime.panels.reveal()
+            visibleWindows = await WindowServerCatalog().visibleWindows()
+            runtime.model.restoreSavedSession(automatically: true)
+            runtime.model.applyApplicationAssignments()
+            if let profileID = next.records[index].profileID,
+                let profile = runtime.model.preferences.profiles.first(where: { $0.id == profileID })
+            {
+                runtime.model.openAssignedApps(for: profile)
+            }
+            await runtime.model.operationTask?.value
+            return contextRevision == context
+        } catch {
+            selected.message = error.localizedDescription
+            return false
+        }
+    }
+
+    private struct LaunchContext: Equatable {
+        let displays: Set<String>
+        let revision: Int
+        let open: Set<UUID>
+    }
+
+    /// Saved workspaces whose linked desktop is proven to be the one shown on its display.
+    static func launchTargets(_ awaiting: Set<UUID>, overview: DesktopOverview) -> [(
+        id: UUID, display: String, desktop: String
+    )] {
+        overview.monitors.compactMap { monitor in
+            guard let current = monitor.current, let workspace = current.workspace?.summary,
+                !workspace.isOpen, awaiting.contains(workspace.id)
+            else { return nil }
+            return (workspace.id, monitor.id, current.id)
+        }
+    }
+
+    /// Opens saved workspaces after startup, once windows are known and their desktop is proven.
+    /// Others wait for a desktop or display change; an unchanged situation is not checked again.
+    private func openWorkspacesAwaitingLaunch() {
+        guard !awaitingLaunch.isEmpty, discovery.preferences.openWorkspacesAtLaunch, !blocked, !changing,
+            launchTask == nil, discovery.trusted, discovery.hasCompletedDiscovery, !discovery.scanning,
+            !models.contains(where: { $0.spaceTransitioning || $0.displayProfileTask != nil || $0.terminating })
+        else { return }
+        let context = LaunchContext(
+            displays: Set(NSScreen.screens.map(AppModel.stableDisplayID)), revision: contextRevision,
+            open: Set(runtimes.filter { $0.value.anchor != nil }.keys))
+        guard context != unresolvedLaunch else { return }
+        let targets = Self.launchTargets(
+            awaitingLaunch, overview: MonitorsPanelController(workspaces: self).overview())
+        unresolvedLaunch = context
+        guard !targets.isEmpty else { return }
+        changing = true
+        launchTask = Task { [weak self] in
+            guard let self else { return }
+            defer { launchTask = nil }
+            var opened: [UUID] = []
+            for target in targets {
+                guard let runtime = runtimes[target.id], runtime.anchor == nil,
+                    let screen = NSScreen.screens.first(where: { AppModel.stableDisplayID($0) == target.display })
+                else { continue }
+                // The first scan may have found no saved app to publish to this workspace.
+                runtime.model.windows = discovery.windows
+                runtime.model.hasCompletedDiscovery = discovery.hasCompletedDiscovery
+                if await attachSaved(target.id, runtime, on: screen, desktop: target.desktop) {
+                    opened.append(target.id)
                 }
-                next = linked
-                try commit(next)
-                runtime.model.loadConfiguration()
-                attach(runtime, to: screen)
-                select(id)
-                render(runtime)
-                runtime.panels.reveal()
-                visibleWindows = await WindowServerCatalog().visibleWindows()
-                runtime.model.restoreSavedSession(automatically: true)
-                runtime.model.applyApplicationAssignments()
-                if let profileID = next.records[index].profileID,
-                    let profile = runtime.model.preferences.profiles.first(where: { $0.id == profileID })
-                {
-                    runtime.model.openAssignedApps(for: profile)
-                }
-                await runtime.model.operationTask?.value
-                if contextRevision == context { restore(id) }
-            } catch { selected.message = error.localizedDescription }
+            }
+            changing = false
+            DiagnosticLog.shared.record(
+                "workspace.launch", details: ["opened": "\(opened.count)", "waiting": "\(awaitingLaunch.count)"])
+            // Show every workspace first; waiting for a slow app must not hold back the others.
+            // The main display is first in the list and finishes last, so it keeps the focus.
+            for id in opened.reversed() {
+                await runtimes[id]?.model.operationTask?.value
+                guard !Task.isCancelled else { return }
+                restore(id)
+                await runtimes[id]?.restorationTask?.value
+            }
         }
     }
 
@@ -642,6 +728,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             select(id)
         }
         updateSummaries()
+        openWorkspacesAwaitingLaunch()
     }
 
     private func render(_ runtime: Runtime) {
@@ -674,38 +761,44 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
 
     /// Only a completed user drag may move a live claim between visible workspaces.
     private func beginTransfer(
-        _ window: WindowSnapshot, to id: UUID, zone: Zone, measurement: InteractionMeasurement?
+        _ window: WindowSnapshot, to id: UUID, zone: Zone, drop: WindowDrop
     ) -> Bool {
         guard let target = runtimes[id], let number = window.windowNumber,
             let source = runtimes.values.first(where: { $0 !== target && $0.model.originals[window.id] != nil }),
             source.model.windows.contains(where: {
                 $0.id == window.id && $0.pid == window.pid && $0.windowNumber == number
-            }), canTransfer(source, target, window.id, zone), !target.model.busy
+            })
         else { return false }
+        guard canTransfer(source, target, window.id, zone), !target.model.busy else {
+            drop.reject(source.model.dropBlocker ?? target.model.dropBlocker ?? .busy)
+            return false
+        }
         let model = target.model
         let revision = model.userChoseWindow(in: zone)
         let context = contextRevision
-        model.perform(duringDiscovery: true, drop: measurement) {
+        model.perform(duringDiscovery: true, drop: drop) {
             guard self.contextRevision == context, model.presentationRevision == revision,
                 self.canTransfer(source, target, window.id, zone)
             else { throw CancellationError() }
             let frame = try model.targetFrame(zone)
             let manager = model.windowManager
             try await self.transfer(
-                window, from: source, to: target, zone: zone,
+                window, from: source, to: target, zone: zone, drop: drop,
                 place: {
                     let visible = await WindowServerCatalog().visibleWindows()
-                    guard visible.contains(where: { $0.pid == window.pid && $0.number == number }),
-                        self.contextRevision == context, model.presentationRevision == revision,
+                    guard self.contextRevision == context, model.presentationRevision == revision,
                         !source.model.managementSuspended, !model.managementSuspended,
                         !model.terminating, !source.model.terminating, try model.targetFrame(zone) == frame
                     else { throw CancellationError() }
+                    guard visible.contains(where: { $0.pid == window.pid && $0.number == number }) else {
+                        drop.reject(.stale)
+                        throw CancellationError()
+                    }
                     try await manager.place(window.id, frame: frame)
                 },
                 undo: {
                     try await manager.restore(window.id, state: window.state)
                 })
-            measurement?.finish(.accepted)
             model.showTabBarsAfterInteraction()
             if self.contextRevision == context { try await model.focus(window.id, revision: revision) }
         }
@@ -726,7 +819,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
     /// Keep the original owner through placement. Publish both manifests in one
     /// atomic write, restoring the pre-drop frame if the registry rejects it.
     func transfer(
-        _ window: WindowSnapshot, from source: Runtime, to target: Runtime, zone: Zone,
+        _ window: WindowSnapshot, from source: Runtime, to target: Runtime, zone: Zone, drop: WindowDrop,
         place: () async throws -> Void, undo: () async throws -> Void
     ) async throws {
         let old = source.model
@@ -790,12 +883,16 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             new.savedTabOrder = next.records[to].layout.tabs.map(\.id)
             target.reserved.insert(id)
             new.activeZone = zone
+            drop.accept()
         } catch {
             do { try await undo() } catch {
                 old.paused = true
                 old.message = error.localizedDescription
+                // A failed restore needs recovery even if the app only reported a size refusal.
+                drop.reject(.recovery)
                 throw error
             }
+            if !(error is CancellationError) { drop.reject(.storage) }
             throw error
         }
     }
@@ -907,6 +1004,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
 
     func stop() {
         transitionTask?.cancel()
+        launchTask?.cancel()
         for runtime in runtimes.values {
             runtime.restorationTask?.cancel()
             runtime.panels.stop()

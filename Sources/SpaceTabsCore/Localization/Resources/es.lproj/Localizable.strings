@@ -52,7 +52,9 @@
 "Assignment cancelled by a newer action or layout change." = "Asignación cancelada por una acción posterior o un cambio de distribución.";
 "Assignment cancelled when Control was released." = "Asignación cancelada al soltar Control.";
 "Assignment requested for zone {0}." = "Asignación solicitada para la zona {0}.";
-"At login" = "Al iniciar sesión";
+"Startup" = "Inicio";
+"Open workspaces when SpaceTabs starts" = "Abrir los espacios de trabajo al iniciar SpaceTabs";
+"Restores each workspace on its desktop, including its saved apps. On a monitor with several desktops, open the first one yourself so SpaceTabs knows which desktop you are on." = "Restaura cada espacio de trabajo en su escritorio, incluidas sus apps guardadas. En un monitor con varios escritorios, abre tú el primero para que SpaceTabs sepa en cuál estás.";
 "Auto uses the opposite macOS appearance. Background opacity affects only the bar background. Text and zone labels adjust their contrast automatically." = "Automático utiliza la apariencia opuesta a macOS. La opacidad del fondo solo afecta al fondo de las barras. El texto y las etiquetas de zona ajustan su contraste automáticamente.";
 "Auto · Opposite to macOS" = "Automático · Opuesto a macOS";
 "Auto-hide tab bars: {0}" = "Ocultar barras automáticamente: {0}";
@@ -148,7 +150,6 @@
 "Drag to assign" = "Arrastrar para asignar";
 "Dropped in {0}; preparing the assignment…" = "Soltada en {0}; preparando la asignación…";
 "Dropped in {0}; waiting for the window capture…" = "Soltada en {0}; esperando a identificar la ventana…";
-"Dropped outside a zone. The window has not moved." = "Soltada fuera de una zona. La ventana no se ha movido.";
 "Edit" = "Edición";
 "Empty Zone" = "Zona vacía";
 "Enable this shortcut" = "Activar este atajo";
@@ -690,3 +691,18 @@
 "All workspaces. Totals since launch or reset. Timings use the latest 128 samples per stage." = "Todos los espacios de trabajo. Totales desde el inicio de la app o el último reinicio de las mediciones. Los tiempos se calculan con las últimas 128 muestras de cada etapa.";
 "Copy Measurements" = "Copiar mediciones";
 "Reset Measurements" = "Reiniciar mediciones";
+"No active workspace here. Open one on this desktop from the SpaceTabs menu." = "Aquí no hay un espacio de trabajo activo. Abre uno en este escritorio desde el menú de SpaceTabs.";
+"Window management is paused. Resume it in SpaceTabs and try again." = "La gestión de ventanas está en pausa. Reanúdala en SpaceTabs y vuelve a intentarlo.";
+"Accessibility access is missing. Allow SpaceTabs in System Settings." = "Falta el permiso de Accesibilidad. Autoriza SpaceTabs en Ajustes del Sistema.";
+"SpaceTabs is busy. Wait for the current operation to finish and try again." = "SpaceTabs está ocupado. Espera a que termine la operación y vuelve a intentarlo.";
+"No zone at this point. Drop inside a highlighted zone." = "Aquí no hay ninguna zona. Suelta la ventana dentro de una zona resaltada.";
+"To assign a window on another monitor, hold Control and drag it with the right button." = "Para asignar la ventana en otro monitor, mantén pulsada la tecla Control y arrástrala con el botón derecho.";
+"Could not capture this window. Start inside a standard app window." = "No se pudo capturar la ventana. Inicia el arrastre dentro de una ventana normal de la app.";
+"The window is no longer available. Bring it to the front and drag it again." = "La ventana ya no está disponible. Ponla en primer plano y vuelve a arrastrarla.";
+"Could not transfer this window. Check that both workspaces are open and visible." = "No se pudo trasladar esta ventana. Comprueba que ambos espacios de trabajo estén abiertos y visibles.";
+"The window refused this size or position. Enlarge the zone or try another one." = "La ventana no admite ese tamaño o posición. Amplía la zona o prueba con otra.";
+"This window stays at {0} × {1} pt, but the zone is {2} × {3} pt. Make the window smaller or hide its sidebar, then try again, or enlarge the zone." = "La ventana se queda en {0} × {1} pt, pero la zona mide {2} × {3} pt. Hazla más pequeña u oculta su barra lateral y vuelve a intentarlo, o amplía la zona.";
+"SpaceTabs paused after a failed restore. Use Release to recover the window." = "SpaceTabs se ha pausado al fallar la restauración. Usa Liberar para recuperar la ventana.";
+"Could not save this change. Check Diagnostics before trying again." = "No se pudo guardar el cambio. Consulta Diagnóstico antes de volver a intentarlo.";
+"This window cannot be arranged. Try a resizable app window." = "No se puede colocar esta ventana. Prueba con una que permita cambiar su tamaño.";
+"Could not place this window. Check Diagnostics for details." = "No se pudo colocar la ventana. Consulta los detalles en Diagnóstico.";

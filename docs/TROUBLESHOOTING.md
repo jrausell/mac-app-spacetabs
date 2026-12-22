@@ -35,6 +35,15 @@ Read **Diagnostics → Control + Right-Drag Gesture**:
 
 A valid drop may wait for its own AX capture. The outline is a preview; the real window is placed only after assignment. The older Command + Shift title-bar drag remains available. Normal right-click is separate from the optional Control chord.
 
+## A drop was rejected
+
+Look near the point where you released the button. The notice lasts four seconds and clears on the next click or drag. If you release the gesture keys first, SpaceTabs cancels the assignment quietly.
+
+- If the workspace is unavailable or paused, open it on the target desktop or resume it. For transfers, check the source workspace too.
+- If the window disappeared, bring it to the front and start a fresh drag. Exit native full screen and close any open dialog first.
+- If the app refuses the size or position, enlarge the zone or try a larger one. Some windows have a minimum size. When a window is only too wide because of an open sidebar, SpaceTabs folds that sidebar through its split-view divider and tries once more; the notice shows the size the window kept when that is not enough.
+- If SpaceTabs paused after a failed restore, use **Release** to recover the original window position. Check **Diagnostics** for details before retrying.
+
 ## Chrome is on the right monitor but its tab is in another workspace
 
 Dragging a title bar normally changes the window's position. Its SpaceTabs assignment can still belong to the previous monitor. Check **Monitors and Desktops** and open both workspaces on their respective desktops. Resume either one if paused.

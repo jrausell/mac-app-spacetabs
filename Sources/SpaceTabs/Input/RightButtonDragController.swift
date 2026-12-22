@@ -5,11 +5,19 @@ import SwiftUI
 /// Filter only the chord. AX, UI rendering and placement happen outside the
 /// callback. Event coordinates come directly from Quartz, never NSEvent cache.
 @MainActor final class RightButtonDragController {
+    private let feedback: DropFeedback
+    // Keep unavailable starts passive so a normal right-click still belongs to the app.
+    private var passiveDrag = RightDragState()
+    private var passiveRequest: (issue: DropIssue, measurement: InteractionMeasurement?)?
+    private var captureIssue: DropIssue?
     private weak var model: AppModel?
     private weak var diagnostics: InteractionDiagnostics?
     var modelAtPoint: ((CGPoint) -> AppModel?)?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
+    private var motionTap: CFMachPort?
+    private var motionSource: CFRunLoopSource?
+    private var motionEnabled = false
     private var state = RightDragState()
     private var lease = RightDragCaptureLease()
     private var measurement: InteractionMeasurement?
@@ -37,16 +45,18 @@ import SwiftUI
     private var dropCount = 0
     private var motionReported = false
     private var journal: [String] = []
+    init(feedback: DropFeedback) { self.feedback = feedback }
+
     private var available: Bool {
         guard let model else { return false }
-        return model.preferences.controlRightDrag && model.trusted && !model.managementSuspended && !model.terminating
-            && !model.demo && !model.resizingColumns
+        return model.preferences.controlRightDrag && model.dropBlocker == nil
+    }
+    private func workspace(at point: CGPoint) -> AppModel? {
+        if let modelAtPoint { return modelAtPoint(point) }
+        return model
     }
     private func destinationModel(at point: CGPoint) -> AppModel? {
-        let target = modelAtPoint.map { $0(point) } ?? model
-        guard let target, !target.managementSuspended, !target.terminating, !target.demo,
-            !target.resizingColumns, target.trusted
-        else { return nil }
+        guard let target = workspace(at: point), target.dropBlocker == nil else { return nil }
         return target
     }
     private func frames(for model: AppModel) -> [Zone: CGRect] {
@@ -69,17 +79,11 @@ import SwiftUI
         }
         guard tap == nil, !attempted else { return }
         attempted = true
-        let mask = RightDragState.eventTypes.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
-        let created = CGEvent.tapCreate(
-            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-            eventsOfInterest: mask,
-            callback: { _, type, event, context in
-                guard let context else { return Unmanaged.passUnretained(event) }
-                let controller = Unmanaged<RightButtonDragController>.fromOpaque(context).takeUnretainedValue()
-                let consumed = MainActor.assumeIsolated { controller.filter(type, event: event) }
-                return consumed ? nil : Unmanaged.passUnretained(event)
-            }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-        guard let created, let runSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, created, 0) else {
+        guard let created = makeTap(RightDragState.buttonEventTypes),
+            let runSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, created, 0),
+            let motion = makeTap(RightDragState.motionEventTypes),
+            let runMotion = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, motion, 0)
+        else {
             record(
                 L10n.tr(
                     "Control + right-drag is unavailable. Check Accessibility access or turn the gesture off and on to retry."
@@ -89,17 +93,57 @@ import SwiftUI
         }
         tap = created
         source = runSource
+        motionTap = motion
+        motionSource = runMotion
+        motionEnabled = false
+        CGEvent.tapEnable(tap: motion, enable: false)
         CFRunLoopAddSource(CFRunLoopGetMain(), runSource, .commonModes)
+        CFRunLoopAddSource(CFRunLoopGetMain(), runMotion, .commonModes)
         CGEvent.tapEnable(tap: created, enable: true)
         record(
             CGEvent.tapIsEnabled(tap: created)
                 ? L10n.tr("Control + right-drag is ready.") : L10n.tr("macOS has not enabled the mouse filter."))
     }
+    private func makeTap(_ types: [CGEventType]) -> CFMachPort? {
+        CGEvent.tapCreate(
+            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+            eventsOfInterest: types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) },
+            callback: { _, type, event, context in
+                guard let context else { return Unmanaged.passUnretained(event) }
+                let controller = Unmanaged<RightButtonDragController>.fromOpaque(context).takeUnretainedValue()
+                let consumed = MainActor.assumeIsolated {
+                    let consumed = controller.filter(type, event: event)
+                    controller.updateMotionTap()
+                    return consumed
+                }
+                return consumed ? nil : Unmanaged.passUnretained(event)
+            }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+    }
+    /// Pointer moves and modifier changes only pass through SpaceTabs while a gesture is held.
+    private func updateMotionTap() {
+        let needed = state.tracking || passiveDrag.tracking
+        guard let motionTap, motionEnabled != needed else { return }
+        motionEnabled = needed
+        CGEvent.tapEnable(tap: motionTap, enable: needed)
+    }
     private func control(_ event: CGEvent) -> Bool {
         event.flags.intersection([.maskControl, .maskShift, .maskAlternate, .maskCommand]) == .maskControl
     }
+    private func endPassiveDrag(_ outcome: InteractionOutcome) {
+        passiveRequest?.measurement?.finish(outcome)
+        passiveRequest = nil
+        passiveDrag.reset()
+    }
     private func filter(_ type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            // Switching the motion filter off also reports it as disabled. Only
+            // a filter that should be running counts as an interruption.
+            let buttonsStopped = tap.map { !CGEvent.tapIsEnabled(tap: $0) } ?? false
+            let motionStopped = motionEnabled && motionTap.map { !CGEvent.tapIsEnabled(tap: $0) } ?? false
+            guard buttonsStopped || motionStopped else { return false }
+            if let motionTap { CGEvent.tapEnable(tap: motionTap, enable: false) }
+            motionEnabled = false
+            endPassiveDrag(.cancelled)
             cancel(reason: L10n.tr("macOS interrupted the gesture. The window has not moved."))
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             record(
@@ -108,8 +152,22 @@ import SwiftUI
                     : L10n.tr("macOS disabled the gesture filter."))
             return false
         }
+        if passiveDrag.tracking && type != .rightMouseDown {
+            passiveDrag.update(at: event.unflippedLocation, controlHeld: control(event))
+            if type == .rightMouseUp {
+                if passiveDrag.isVisible, let passiveRequest {
+                    feedback.request(at: passiveDrag.pointer).reject(passiveRequest.issue)
+                    endPassiveDrag(.rejected)
+                } else {
+                    endPassiveDrag(.cancelled)
+                }
+            }
+            return false
+        }
         switch type {
         case .rightMouseDown:
+            feedback.clear()
+            endPassiveDrag(.superseded)
             if state.tracking || lease.pendingDrop {
                 state.reset()
                 clearCapture(outcome: .superseded)
@@ -123,8 +181,14 @@ import SwiftUI
             }
             downCount += 1
             let request = diagnostics.map { InteractionMeasurement(.rightDrag, recorder: $0) }
-            guard available, !CGEventSource.buttonState(.combinedSessionState, button: .left) else {
-                request?.finish(.rejected)
+            let leftDown = CGEventSource.buttonState(.combinedSessionState, button: .left)
+            guard available, !leftDown else {
+                if !leftDown, model?.preferences.controlRightDrag != false {
+                    passiveRequest = (model?.dropBlocker ?? .unavailable, request)
+                    passiveDrag.begin(at: event.unflippedLocation)
+                } else {
+                    request?.finish(.rejected)
+                }
                 record(
                     L10n.tr(
                         "Control + right-click received, but window management is unavailable or the left button is held."
@@ -165,10 +229,9 @@ import SwiftUI
                     scheduleDraw()
                 } catch {
                     guard let self, lease.accepts(ticket), !Task.isCancelled else { return }
-                    lease.invalidate()
-                    measurement?.finish(.rejected)
-                    measurement = nil
-                    state.cancel()
+                    // Report only after a real drop. Releasing Control or clicking without
+                    // dragging must stay quiet, even if capture failed immediately.
+                    captureIssue = .failure(error, fallback: .capture)
                     record(L10n.tr("Could not capture the window: \(error.localizedDescription)"))
                     scheduleDraw()
                 }
@@ -208,7 +271,8 @@ import SwiftUI
             let wasDragged = state.dragged
             let wasCancelled = state.cancelled
             let point = event.unflippedLocation
-            let receiver = destinationModel(at: point)
+            let proposed = workspace(at: point)
+            let receiver = proposed?.dropBlocker == nil ? proposed : nil
             let frames = receiver.map { self.frames(for: $0) } ?? [:]
             let destination =
                 available && model?.desktopRevision == revision
@@ -217,16 +281,18 @@ import SwiftUI
             scheduleDraw()
             guard let destination, let model, let receiver else {
                 clearCapture(outcome: wasCancelled || !wasDragged ? .cancelled : .rejected)
-                if !wasCancelled {
-                    record(
-                        wasDragged
-                            ? L10n.tr("Dropped outside a zone. The window has not moved.")
-                            : L10n.tr("Click without dragging. The window has not moved."))
+                if wasDragged && !wasCancelled {
+                    let issue = DropIssue.missedTarget(proposed)
+                    record(issue.message)
+                    feedback.request(at: point).reject(issue)
+                } else if !wasCancelled {
+                    record(L10n.tr("Click without dragging. The window has not moved."))
                 }
                 return true
             }
             lease.dropped()
             measurement?.dropped(at: Double(event.timestamp) / 1e9)
+            let request = feedback.request(at: point, measurement: measurement)
             let ticket = lease.generation
             let desktop = revision
             let userRevision = interaction
@@ -243,7 +309,7 @@ import SwiftUI
                 guard let self, let model, lease.accepts(ticket), !Task.isCancelled else { return }
                 let manager = model.windowManager
                 guard let candidate = token else {
-                    measurement?.finish(.rejected)
+                    request.reject(captureIssue ?? .capture)
                     measurement = nil
                     record(L10n.tr("No valid window was found."))
                     lease.invalidate()
@@ -274,16 +340,17 @@ import SwiftUI
                     }
                     lease.invalidate()
                     dropCount += 1
-                    let request = measurement
                     measurement = nil
-                    receiver.assignDraggedWindow(window, to: destination, measurement: request)
+                    receiver.assignDraggedWindow(window, to: destination, drop: request)
                     record(L10n.tr("Assignment requested for zone \(destination.title)."))
                 } catch {
                     await manager.discardDragCandidate(candidate)
                     guard lease.invalidate(ifCurrent: ticket) else { return }
-                    measurement?.finish(Task.isCancelled ? .cancelled : .rejected)
                     measurement = nil
-                    if !Task.isCancelled {
+                    if Task.isCancelled {
+                        request.cancel()
+                    } else {
+                        request.reject(.failure(error, fallback: .stale))
                         record(L10n.tr("Could not assign the window: \(error.localizedDescription)"))
                         model.message = error.localizedDescription
                     }
@@ -360,8 +427,7 @@ import SwiftUI
             guard let frame = frames[zone] else { continue }
             let panel = panels[zone] ?? makePanel()
             panels[zone] = panel
-            panel.contentView = NSHostingView(
-                rootView: ZoneDropOverlay(zone: zone, highlighted: zone == hovered, destination: receiver))
+            ZoneDropOverlay(zone: zone, highlighted: zone == hovered, destination: receiver).show(in: panel)
             panel.setFrame(frame, display: true)
             panel.orderFrontRegardless()
         }
@@ -386,6 +452,7 @@ import SwiftUI
         previewVisible = false
     }
     private func clearCapture(outcome: InteractionOutcome = .cancelled) {
+        captureIssue = nil
         measurement?.finish(outcome)
         measurement = nil
         lease.invalidate()
@@ -405,18 +472,25 @@ import SwiftUI
         if live { record(reason) }
     }
     private func removeTap() {
+        endPassiveDrag(.cancelled)
         guard tap != nil || attempted else { return }
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        if let tap {
+        for source in [source, motionSource].compactMap({ $0 }) {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        for tap in [tap, motionTap].compactMap({ $0 }) {
             CGEvent.tapEnable(tap: tap, enable: false)
             CFMachPortInvalidate(tap)
         }
         tap = nil
         source = nil
+        motionTap = nil
+        motionSource = nil
+        motionEnabled = false
         attempted = false
         record(L10n.tr("Control + right-drag is disabled."))
     }
     func stop() {
+        feedback.clear()
         cancel(reason: L10n.tr("Gesture stopped."))
         state.reset()
         hide()

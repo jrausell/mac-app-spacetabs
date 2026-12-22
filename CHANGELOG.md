@@ -4,8 +4,13 @@ Version numbers below describe local source milestones. They do not imply publis
 
 ## 0.9.0 — Unreleased
 
+- Reopen saved workspaces when SpaceTabs starts, once their windows are known and the visible desktop is proven. Turn it off in Settings → General → Startup.
+- Fold an open sidebar when it is the only reason a window is too wide for its zone. If the window still does not fit, show both sizes.
+- Stop handling ordinary pointer movement. SpaceTabs now sees it only during a Control + right-drag or while tab bars can react to it. Confirm tab focus in shorter steps, and let a click interrupt the startup placement checks.
+- Record only slow app scans in the problem log and report each warning once, so older problems stay available longer.
 - Measure tab clicks and Control + right-drag across workspaces. Copy or reset the local counts and timings in Settings → Diagnostics.
 - Show the monitor, workspace and zone on a highlighted drop target. Keep delayed cleanup from cancelling a newer Control + right-drag.
+- Explain rejected drops near the pointer and suggest how to retry. Releasing the gesture keys early cancels the assignment quietly, even if you press them again before mouse-up.
 - Manage workspaces by monitor and macOS desktop from the menu bar or Settings. Choose **Create → New Workspace…** to name a workspace and preview its layout before saving.
 - Add full-width Two Rows and Three Rows templates with adjustable heights. The new workspace form suggests a 50/50 split on portrait monitors.
 - Bring Settings forward when opened from the menu bar, including when the helper starts for the first time.

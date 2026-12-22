@@ -28,6 +28,9 @@ private let dragZones: [Zone: CGRect] = [
     #expect(state.isVisible && state.hovered == .a)
     state.modifiersChanged(held: false)
     #expect(!state.isVisible && state.hovered == nil)
+    state.modifiersChanged(held: true)
+    state.update(pointer: CGPoint(x: -500, y: 800), modifierHeld: true, windowMoved: true, zones: dragZones)
+    #expect(!state.tracking && !state.isVisible && state.hovered == nil)
     state.update(
         pointer: CGPoint(x: -500, y: 800), modifierHeld: state.modifierHeld, windowMoved: true, zones: dragZones)
     #expect(!state.isVisible)

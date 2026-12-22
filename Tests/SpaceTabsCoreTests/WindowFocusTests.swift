@@ -97,7 +97,7 @@ private actor FocusWindows: WindowFocusAccess {
             Issue.record("Unconfirmed activation should fail")
         } catch is WindowOperationError {} catch { Issue.record("Unexpected error: \(error)") }
         #expect(await backend.raised.isEmpty)
-        #expect(await backend.activationReads <= 6)
+        #expect(await backend.activationReads <= 12)
     }
 }
 
@@ -109,7 +109,7 @@ private actor FocusWindows: WindowFocusAccess {
         Issue.record("Unconfirmed focus should not be reported as a successful selection")
     } catch is WindowOperationError {} catch { Issue.record("Unexpected error: \(error)") }
     #expect(await windows.raised == [id])
-    #expect(await windows.focusReads == 6)
+    #expect(await windows.focusReads == 12)
 }
 
 @Test func automaticNewTabsPreserveTheSelectionOfEachExistingZone() {

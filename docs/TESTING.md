@@ -18,6 +18,8 @@ The suite covers layout and coordinates, tab order and selection, placement veri
 
 Tests for AX behavior use fake backends behind the window-operation protocols. AppKit-level unit tests check coordination and the custom executor without exercising real external windows.
 
+The workspace transfer test forces a registry write to fail after placement. It checks the notice when restoring the previous frame succeeds, then simulates a failed restore. In that case the source workspace must pause, keep its original frame for Release and show recovery advice. The destination must stay available.
+
 ## Optional local-listener test
 
 ```sh
@@ -72,7 +74,15 @@ Use a disposable test document and normal app windows. Close both SpaceTabs proc
 - Drop outside every zone. The original window should remain unchanged.
 - Verify normal right-click with and without the optional gesture enabled.
 - Check Diagnostics for raw right-button events, motion events, captures, and cancellation reasons.
+- After changing a mouse filter or monitor, compare the manager's CPU time with the pointer still and moving. With auto-hide on, top-edge reveal off, bars hidden and no gesture in progress, moving the pointer should add almost nothing. Then check that Control + right-drag still shows its outline and that releasing Control cancels it.
 - Drag tabs within and between groups. The destination and order should be clear and bars should remain visible during the drag.
+
+### Drop feedback
+
+- Place the portrait monitor to the left of the main display with a vertical offset. With each language selected, drop near the shared edge and near a far corner on a monitor with a paused or missing workspace. Check the reason and next action fit on the release display. The notice must leave focus and clicks with the underlying app.
+- Try a window that refuses a small zone. Check that the notice suggests a larger zone, the previous tab assignment survives and Release still restores the original frame. If rollback fails in a disposable setup, expect recovery advice instead.
+- Wait four seconds for a notice to disappear. Repeat and start another gesture immediately. A delayed failure from the first gesture must not appear over the new one.
+- Click without dragging or release the gesture keys early, then press them again before mouse-up. Neither gesture should assign a window or show a notice. A plain title-bar move across displays must stay quiet and preserve ownership. Repeat with Command + Shift after the outline appears and check for advice to use Control + right-drag across displays.
 
 ### Languages
 
@@ -173,7 +183,7 @@ On the packaged app:
 4. Use separate windows of Chrome in two workspaces. Automatic assignment and pending recovery must skip windows owned by another workspace. When several unowned windows match, choose one explicitly.
 5. Resize a managed window and close another with its red button. Restore only that workspace; verify geometry/header clearance and pending app recovery. Other workspaces must retain their state. Show should end in B.
 6. Close a workspace and remove its desktop in Mission Control. Under Without a Desktop, move it to a free desktop, open it there, and check its saved slots.
-7. Quit/relaunch SpaceTabs. Saved workspaces must be closed and independently reopenable here on the intended desktop/monitor. Do not claim automatic persistent native desktop binding.
+7. Quit/relaunch SpaceTabs. With **Open workspaces when SpaceTabs starts** on, a workspace on a single-desktop monitor must reopen by itself and end with focus on the main display. With several desktops, none may open until the visible one is proven. Turn the setting off and relaunch: all must stay closed and be independently reopenable. Log out and in once with launch at login enabled.
 8. Edit different zone names/appearance and switch Settings rapidly. Delayed controls from the previous snapshot must not change the newly selected workspace.
 9. Test sleep/wake, monitor reconnect, full-screen apps, and manual pause. Confirm shortcuts recover, bars do not migrate, and pauses remain explicit.
 

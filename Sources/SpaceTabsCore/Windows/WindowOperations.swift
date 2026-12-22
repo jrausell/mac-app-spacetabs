@@ -79,10 +79,13 @@ public struct WindowOperations<Backend: WindowAccess>: Sendable {
             // Only explicit startup/recovery placements opt into two finite
             // checks. Normal tab selection and manual geometry remain alone.
             if !settling.isEmpty {
-                for delay: Duration in [.milliseconds(300), .milliseconds(700)] {
-                    try await wait(delay)
-                    try Task.checkCancellation()
-                    guard await isCurrent() else { return }
+                for slices in [3, 7] {
+                    // Stop as soon as the user acts: a tab click waits for this operation.
+                    for _ in 0..<slices {
+                        try await wait(.milliseconds(100))
+                        try Task.checkCancellation()
+                        guard await isCurrent() else { return }
+                    }
                     for command in commands where settling.contains(command.id) {
                         guard case .place(let id, let frame) = command else { continue }
                         attemptedWindow = id
@@ -113,7 +116,8 @@ public struct WindowOperations<Backend: WindowAccess>: Sendable {
                     " Could not confirm recovery: \(details.joined(separator: "; ")). SpaceTabs is paused. You can release the windows."
                 )
             throw WindowOperationError(
-                message: error.localizedDescription + suffix, recoveryStates: failed, windowID: attemptedWindow)
+                message: error.localizedDescription + suffix, recoveryStates: failed, windowID: attemptedWindow,
+                cause: .init(error), refusal: (error as? WindowOperationError)?.refusal)
         }
     }
 
@@ -158,9 +162,23 @@ public struct WindowOperations<Backend: WindowAccess>: Sendable {
             let result = try await retryFrame(id)
             if LayoutEngine.accepts(actual: result, target: target) { return }
         }
+        // Some apps keep a wider minimum while a sidebar is open. Fold it once
+        // and ask again after each delay: the old minimum lasts until the app
+        // finishes its folding animation.
+        if let actual = lastFrame, actual.width > target.width + 2, await backend.collapseSidebar(id) {
+            for delay in delays {
+                if delay != .zero { try await wait(delay) }
+                try await backend.writeFrame(id, frame: target)
+                guard let result = try? await backend.frame(id) else { continue }
+                if LayoutEngine.accepts(actual: result, target: target) { return }
+                lastFrame = result
+            }
+        }
         let dimensions = lastFrame.map { L10n.tr(" (accepts \(Int($0.width)) × \(Int($0.height)) pt)") } ?? ""
         throw WindowOperationError(
-            message: L10n.tr("The window does not accept the size or position\(dimensions). Adjust the zone width."))
+            message: L10n.tr("The window does not accept the size or position\(dimensions). Adjust the zone width."),
+            cause: .frameRejected,
+            refusal: lastFrame.map { FrameRefusal(window: $0.size, zone: target.size) })
     }
 
     private func setMinimized(_ id: UUID, _ value: Bool) async throws {

@@ -81,7 +81,7 @@ Known tab selections and explicit drag assignments need not wait for unrelated d
 
 `WindowOperations` works through `WindowAccess`. It snapshots live state, validates placement, performs bounded retries, and verifies the frame an app accepted. A geometry failure attempts rollback. Failed recovery states remain available so the user can release windows.
 
-Startup and explicit pending-app recovery placements perform two additional frame checks after 300 ms and another 700 ms. Only affected windows are corrected if an app restores its old frame after accepting the initial AX placement. Fresh app sessions (within 30 seconds of launch) opt into the same finite settlement. The checks use the full zone content rectangle, including fixed tab-bar clearance. They share the original placement rollback state, do not raise/focus windows, and stop when desktop/layout/selection changes or user input counters change. Input counters are sampled only for this operation; no event monitor, idle discovery, or continuous geometry enforcement is added.
+Startup and explicit pending-app recovery placements perform two additional frame checks after 300 ms and another 700 ms. Only affected windows are corrected if an app restores its old frame after accepting the initial AX placement. Fresh app sessions (within 30 seconds of launch) opt into the same finite settlement. The checks use the full zone content rectangle, including fixed tab-bar clearance. They share the original placement rollback state, do not raise/focus windows, and stop when desktop/layout/selection changes or user input counters change. The waits run in 100 ms steps so a tab click does not have to wait for the full settlement. Input counters are sampled only for this operation; no event monitor, idle discovery, or continuous geometry enforcement is added.
 
 Normal reflow does not raise windows. Tab switching does not minimize other tabs. Switching focus and changing geometry are separate operations; a single click preserves manual geometry, while a double click fills that window's zone.
 
@@ -101,11 +101,11 @@ All workspace models share one `WindowManager` and `ApplicationCatalog`. One dis
 
 Control + right-drag captures the source at mouse-down and resolves the destination workspace at mouse-up. The preview follows the pointer across displays. Only a completed explicit drop can transfer a live window between two available workspaces. The source retains its claim and original release state during placement. One registry write updates both layouts. If the write fails, the coordinator attempts to restore the pre-drop frame. If that recovery fails, the source pauses with its original release state intact.
 
-Tab controls and retained ordered-out anchors use `[.managed, .fullScreenNone]`, never `moveToActiveSpace`. Controls are discarded on close and recreated on explicit reopen, so they inherit the destination desktop instead of reusing an old native window. The saved desktop link and live membership are separate. The manager reads desktop identifiers from the undocumented macOS desktop preferences file and uses anchors to check visibility during a session. After restart, workspaces remain closed until explicitly opened on their desktops.
+Tab controls and retained ordered-out anchors use `[.managed, .fullScreenNone]`, never `moveToActiveSpace`. Controls are discarded on close and recreated on explicit reopen, so they inherit the destination desktop instead of reusing an old native window. The saved desktop link and live membership are separate. The manager reads desktop identifiers from the undocumented macOS desktop preferences file and uses anchors to check visibility during a session. After restart, `openWorkspacesAwaitingLaunch` waits for the first discovery and reopens only workspaces whose linked desktop is proven current: the display has one desktop, or every other one belongs to an open workspace that is away. It checks again only after a desktop, display or open-workspace change. The `openWorkspacesAtLaunch` preference turns this off.
 
 ## Focus and zoom
 
-`TabSelectionRunner` serializes focus work and lets a newer choice cancel an older one. `WindowFocusOperations` requests activation, confirms it, raises the specific window, and confirms focus. It stops when the request is no longer current.
+`TabSelectionRunner` serializes focus work and lets a newer choice cancel an older one. `WindowFocusOperations` requests activation, confirms it, raises the specific window, and confirms focus. Each confirmation checks in short steps first and gives up after 620 ms. It stops when the request is no longer current.
 
 Workspace restore is a finite user action, not a focus-enforcement loop. It presents each zone's selected window and finishes the external-window sequence with B, regardless of the template's physical order. For Dock/Command-Tab activation, a guarded completion then sends `presentIfOpen` over the authenticated Settings channel. The helper brings its window forward only if it has not been closed; hidden or minimized open windows are restored. This does not launch a helper. A cancelled or superseded restoration does not present Settings. With no manageable selected windows, activation can still present an open Settings window. The helper does not reopen Settings merely on application activation.
 
@@ -117,11 +117,15 @@ Ordinary key shortcuts use exclusive Carbon registration. Modifier-only shortcut
 
 The native Command + Shift drag uses passive event monitors. It confirms a real window move before showing targets.
 
-Control + right-drag uses a public CGEvent filter to reserve its mouse sequence. Its callback does no AX work and does not render panels. It uses Quartz event coordinates and accepts both `rightMouseDragged` and `mouseMoved` samples.
+Control + right-drag uses a public CGEvent filter to reserve its mouse sequence. Its callback does no AX work and does not render panels. It uses Quartz event coordinates and accepts both `rightMouseDragged` and `mouseMoved` samples. The permanent filter only receives right-button events. A second filter for `mouseMoved` and `flagsChanged` is enabled from mouse-down to mouse-up, because an active filter makes every pointer move on the Mac wait for SpaceTabs. Tab bars follow the same rule: they observe pointer movement only while they are visible or can be revealed at the top edge.
 
 `RightDragState` controls movement and cancellation. `RightDragCaptureLease` controls asynchronous capture lifetime: mouse-up over a valid zone may wait for its own capture; releasing Control first or starting a new gesture invalidates that capture. A later user interaction also prevents a deferred assignment.
 
 The ghost and zone panels appear only after identifying the source window, so they do not cover the AX hit-test point. Preview updates are coalesced. No external window is moved during the preview.
+
+`WindowDrop` records a single outcome for a placement. A later focus failure cannot reverse a verified placement. The window layer preserves the failure cause through rollback so the notice can offer a specific next action without exposing window titles or paths. Failed recovery takes priority over the original cause.
+
+Both gestures share `DropFeedback`. It defers panel work until the event callback returns and anchors the notice to the release point. A new mouse-down or desktop change dismisses the notice and invalidates late replies. Resetting the measurements leaves this feedback active.
 
 Desktop controls use nonactivating panels. The quick switcher must not activate the main app and accidentally trigger workspace restore.
 
@@ -172,7 +176,7 @@ Keep bundle identities, saved enum values, shortcut action IDs, and decoder defa
 
 ## Workspace storage and Settings routing
 
-`WorkspaceStore` keeps a validated version-1 `workspaces.json` document with at most 16 unique records and one instance per named profile. It uses the existing bounded private atomic file helper. The first migration copies the legacy session; it never deletes or overwrites `layout.json`. All workspace layouts and names commit through the coordinator into one authoritative manifest, so saving one instance cannot overwrite another. Global preferences remain in their existing store; zone names are restored from each workspace record. Named profile snapshots remain separate from evolving workspace checkpoints.
+`WorkspaceStore` keeps a validated version-1 `workspaces.json` document with at most 16 unique records and one instance per named profile. It uses the existing bounded private atomic file helper. The first migration copies the legacy session; it never deletes or overwrites `layout.json`. All workspace layouts and names commit through the coordinator into one authoritative manifest, so saving one instance cannot overwrite another. A commit that changes nothing does not write the file. Global preferences remain in their existing store; zone names are restored from each workspace record. Named profile snapshots remain separate from evolving workspace checkpoints.
 
 Settings displays only the selected workspace detail plus a bounded summary list. Commands from the helper carry the snapshot's workspace UUID. The host rejects delayed commands from a previously selected workspace and invalidates its old observation generation when switching models. Standalone test fixtures without a workspace retain the original command encoding.
 
