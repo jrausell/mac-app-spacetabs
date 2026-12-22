@@ -78,9 +78,12 @@ fi
 /usr/bin/codesign --verify --strict "$staged_app"
 # Do not truncate an executable that the user may still have running.
 # Keep its old inode/package in .build until the process has exited.
-if [[ -e "$app_path" ]]; then mv "$app_path" "$staging_path/previous.app"; fi
+# It also keeps its name: macOS shows it in privacy prompts and lists.
+previous_app="$staging_path/previous/SpaceTabs.app"
+mkdir -p "${previous_app:h}"
+if [[ -e "$app_path" ]]; then mv "$app_path" "$previous_app"; fi
 if ! mv "$staged_app" "$app_path"; then
-    if [[ -e "$staging_path/previous.app" ]]; then mv "$staging_path/previous.app" "$app_path"; fi
+    if [[ -e "$previous_app" ]]; then mv "$previous_app" "$app_path"; fi
     exit 1
 fi
 /usr/bin/codesign --verify --strict "$app_path"

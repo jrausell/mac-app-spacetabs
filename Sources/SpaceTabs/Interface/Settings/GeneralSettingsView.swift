@@ -110,6 +110,35 @@ struct GeneralSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 }
                 SettingsCard(
+                    title: L10n.tr("Window carousel"),
+                    subtitle: L10n.tr("Bring one window forward and move through the others.")
+                ) {
+                    Text(
+                        L10n.tr(
+                            "Press \(shortcut(.carousel)) on a managed window to enlarge it to 80% of the screen. Use \(shortcut(.previous)) and \(shortcut(.next)) to change window, and \(shortcut(.zoom)) for full screen. Press \(shortcut(.carousel)) again, press ⌃⌥⎋ or click outside to send it back to its zone."
+                        )
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Label(
+                            model.windowPreviewsAllowed
+                                ? L10n.tr("Window previews on") : L10n.tr("Window previews off: app outlines are used"),
+                            systemImage: model.windowPreviewsAllowed ? "photo.on.rectangle" : "app.dashed"
+                        )
+                        .foregroundStyle(model.windowPreviewsAllowed ? Color.green : .secondary)
+                        Spacer()
+                        if !model.windowPreviewsAllowed {
+                            Button(L10n.tr("Allow Previews…")) { model.requestWindowPreviews() }
+                        }
+                    }
+                    Text(
+                        L10n.tr(
+                            "Optional. Previews need Screen Recording access, and macOS may ask you to reopen SpaceTabs. Images are only taken while the carousel is open and are never saved or sent."
+                        )
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+                SettingsCard(
                     title: L10n.tr("Your zones"),
                     subtitle: L10n.tr("Add optional names. Zones keep their A, B, and C labels.")
                 ) {
@@ -143,6 +172,10 @@ struct GeneralSettingsView: View {
                 }
             }.padding(24).frame(maxWidth: 850, alignment: .leading).frame(maxWidth: .infinity)
         }.onAppear { model.refreshLoginStatus() }
+    }
+
+    private func shortcut(_ action: ShortcutManager.Action) -> String {
+        (model.preferences.shortcuts[action.rawValue] ?? action.defaultBinding).display
     }
 }
 

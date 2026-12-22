@@ -21,7 +21,7 @@ These files are local data. They are not scripts, shell commands, or app-launch 
 | `preferences.json` | `UserPreferencesStore` / `UserPreferences` | Shortcuts, optional zone names, profiles, display-profile links, the right-drag preference, and app language. |
 | `applications.json` | `ApplicationCatalog` | Extra `.app` paths selected by the user. |
 
-Launch-at-login state comes from `SMAppService`; it is not restored from JSON. Runtime timing samples, active tasks, pending focus revisions, gesture captures, and temporary zoom state are not written to these files.
+Launch-at-login state comes from `SMAppService`; it is not restored from JSON. Runtime timing samples, active tasks, pending focus revisions, gesture captures, temporary zoom state, and carousel images are not written to these files.
 
 ## Diagnostic history
 

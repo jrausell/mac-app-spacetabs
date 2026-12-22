@@ -45,7 +45,7 @@ enum SettingsCommand: Codable {
     case profileOpenApps(UUID, Bool)
     case deleteProfile(UUID)
     case login(Bool)
-    case loginSettings, loginStatus, finderExtensionSettings
+    case loginSettings, loginStatus, finderExtensionSettings, windowPreviews
     case showTabs, refreshApps, refreshWindows, permission, recheck, releaseAll, pause
     case assign(UUID, Zone)
     case release(UUID)

@@ -96,6 +96,7 @@ extension AppModel {
 
     func prepareForTermination() async -> [String] {
         terminating = true
+        carousel?.dismiss()
         cancelPendingReopens()
         profileLaunchTask?.cancel()
         tabSelectionRunner.cancel()

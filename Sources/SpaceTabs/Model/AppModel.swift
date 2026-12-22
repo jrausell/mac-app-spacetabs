@@ -122,6 +122,13 @@ final class AppModel {
     var tabDragVisibility: @MainActor (Bool) -> Void = { _ in }
     var zoomedWindow: ZoomedWindow?
     @ObservationIgnored var zoomRequestTask: Task<Void, Never>?
+    @ObservationIgnored var carousel: WindowCarousel?
+    /// Workspaces on the other displays whose windows can join a carousel started here.
+    @ObservationIgnored var carouselCompanions: () -> [AppModel] = { [] }
+    /// The carousel lost its desktop or was paused before its window could go back.
+    @ObservationIgnored var carouselInterrupted = false
+    /// Screen Recording access is optional and only used for carousel images.
+    var windowPreviewsAllowed = false
     var pendingAutomaticProfile: UUID?
     @ObservationIgnored var displayProfileTask: Task<Void, Never>?
     @ObservationIgnored var displayTransitionUsesProfile = false

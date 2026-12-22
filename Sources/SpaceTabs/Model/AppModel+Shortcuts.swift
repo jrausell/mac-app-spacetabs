@@ -20,6 +20,10 @@ extension AppModel {
             return
         }
         guard !managementSuspended else { return }
+        if let carousel {
+            carousel.handle(action)
+            return
+        }
         switch action {
         case .focusA, .focusB, .focusC:
             let zone: Zone = action == .focusA ? .a : action == .focusB ? .b : .c
@@ -36,6 +40,7 @@ extension AppModel {
             if let id = tabs.selected[activeZone] { move(id, to: zone) }
         case .showTabs, .quickSwitcher: break
         case .zoom: toggleZoom()
+        case .carousel: startCarousel()
         case .focusLeft, .focusRight, .focusUp, .focusDown, .moveLeft, .moveRight, .moveUp, .moveDown:
             let direction: NavigationDirection =
                 switch action {

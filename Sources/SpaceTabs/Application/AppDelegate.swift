@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var windowDrag = WindowDragController(feedback: dropFeedback)
     private lazy var rightDrag = RightButtonDragController(feedback: dropFeedback)
     private let quickSwitcher = QuickSwitcher()
+    private let previewsPermission = PreviewsPermissionPanel()
     private lazy var settingsHost = SettingsHost(model: model)
     private var environmentTask: Task<Void, Never>?
     private var axObserver: NSObjectProtocol?
@@ -76,8 +77,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         discoveryModel.loadUserPreferences()
         model.refreshLoginStatus()
         workspaces.presentationChanged = { [weak self] _ in
-            self?.windowDrag.update()
-            self?.rightDrag.update()
+            guard let self else { return }
+            self.windowDrag.update()
+            self.rightDrag.update()
+            self.shortcuts.carouselChanged(open: self.workspaces.models.contains { $0.carousel != nil })
         }
         workspaces.configureModel = { [weak self] model in
             guard let self else { return }
@@ -128,6 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.workspaces.revealVisibleTabs()
                 return
             }
+            if let model = self.workspaces.models.first(where: { $0.carousel != nil }) {
+                model.handleShortcut(action)
+                return
+            }
             Task { @MainActor in
                 let focused = await self.discoveryModel.windowManager.focusedManagedID()
                 let target =
@@ -138,6 +145,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.workspaces.select(id)
                 target.handleShortcut(action)
             }
+        }
+        shortcuts.exitCarousel = { [weak self] in
+            self?.workspaces.models.lazy.compactMap(\.carousel).first?.leave(focusing: true)
         }
         registerShortcuts()
         axObserver = NotificationCenter.default.addObserver(forName: .spaceTabsAXChanged, object: nil, queue: .main) {
@@ -167,6 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         if !ownApplication {
                             self.activationTask?.cancel()
                             self.model.cancelWorkspacePresentation(activatedPID: pid)
+                            for model in self.workspaces.models { model.carousel?.applicationActivated(pid) }
                         } else if present {
                             self.requestWorkspacePresentation(source: "NSWorkspace")
                         }
@@ -221,6 +232,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.discoveryModel.checkEnvironment()
                     for model in self.workspaces.models where model !== self.discoveryModel { model.checkEnvironment() }
                     self.workspaces.updateContexts()
+                    // Accessibility comes first: without it there are no windows to show.
+                    if !self.discoveryModel.demo, self.discoveryModel.trusted, self.discoveryModel.hasCompletedDiscovery
+                    {
+                        self.previewsPermission.showIfNeeded()
+                    }
                 }
                 do { try await Task.sleep(for: .seconds(5)) } catch { break }
             }

@@ -16,6 +16,13 @@ extension AppModel {
         PermissionService.openSettings()
     }
 
+    /// Asks macOS once, then opens the settings pane. Previews stay optional.
+    func requestWindowPreviews() {
+        if sendToManager(.windowPreviews) { return }
+        windowPreviewsAllowed = PermissionService.windowPreviewsAllowed
+        if !windowPreviewsAllowed { PermissionService.requestWindowPreviews() }
+    }
+
     func recheckPermission() {
         if sendToManager(.recheck) { return }
         checkEnvironment()

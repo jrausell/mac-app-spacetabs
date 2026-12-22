@@ -228,7 +228,7 @@ extension AppModel {
 
     func applyApplicationAssignments() {
         guard trusted, !tabSelectionRunner.isPending, !busy, !scanning, !refreshInFlight, !managementSuspended, !demo,
-            !terminating, !configurationBlocked
+            !terminating, !configurationBlocked, carousel == nil
         else { return }
         let applicationURLs = Dictionary(
             uniqueKeysWithValues: Set(windows.map(\.pid)).compactMap { pid in

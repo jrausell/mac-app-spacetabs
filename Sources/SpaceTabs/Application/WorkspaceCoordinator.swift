@@ -184,6 +184,11 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         model.transferDraggedWindow = { [weak self] window, zone, drop in
             self?.beginTransfer(window, to: record.id, zone: zone, drop: drop) ?? false
         }
+        model.carouselCompanions = { [weak self, weak model] in
+            self?.models.filter {
+                $0 !== model && !$0.managementSuspended && !$0.terminating && !$0.demo && $0.carousel == nil
+            } ?? []
+        }
         model.windowIsEligible = { [weak self] window in self?.eligible(window, for: record.id) ?? false }
         if model !== discovery {
             model.discoveryOwner = discovery
@@ -736,9 +741,16 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
         defer { presentationChanged(model) }
         guard !model.managementSuspended, !model.terminating, let screen = model.screen else {
             runtime.panels.hide()
+            model.carousel?.dismiss()
+            return
+        }
+        // Only the display that shows the carousel loses its tab bars.
+        if let carousel = model.carousel, carousel.isShown(by: model) {
+            runtime.panels.hide()
             return
         }
         runtime.panels.update(model: model, screen: screen)
+        if model.carousel == nil { model.finishInterruptedCarousel() }
     }
 
     private func updateSummaries() {
@@ -829,6 +841,7 @@ struct WorkspaceSummary: Codable, Equatable, Sendable, Identifiable {
             let sourceID = old.workspaceID, let targetID = new.workspaceID
         else { throw CancellationError() }
         old.noteUserInteraction()
+        old.carousel?.dismiss()
         old.busy = true
         old.operationTask = new.operationTask
         defer {

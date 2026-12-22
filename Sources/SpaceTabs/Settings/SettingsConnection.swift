@@ -213,6 +213,7 @@ import SpaceTabsCore
         case .login(let enabled): model.setLoginEnabled(enabled)
         case .finderExtensionSettings: FIFinderSyncController.showExtensionManagementInterface()
         case .loginSettings: model.openLoginSettings()
+        case .windowPreviews: model.requestWindowPreviews()
         case .loginStatus: model.refreshLoginStatus()
         case .showTabs: model.showTabBars()
         case .refreshApps: model.refreshApplications()

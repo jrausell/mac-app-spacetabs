@@ -77,6 +77,15 @@ Use a disposable test document and normal app windows. Close both SpaceTabs proc
 - After changing a mouse filter or monitor, compare the manager's CPU time with the pointer still and moving. With auto-hide on, top-edge reveal off, bars hidden and no gesture in progress, moving the pointer should add almost nothing. Then check that Control + right-drag still shows its outline and that releasing Control cancels it.
 - Drag tabs within and between groups. The destination and order should be clear and bars should remain visible during the drag.
 
+### Window carousel
+
+- Open it from each zone and from an unmanaged window. Step past both ends, hold the shortcut for fast steps, click thumbnails and toggle full screen. Only the last window should move. Leave with the shortcut and with a click outside, and compare every frame with the starting layout.
+- Put two tabs in one zone and visit the one that is not selected. After moving on, the selected tab must be in front again. Leaving on the other tab must select it.
+- Leave by switching to another app, changing desktop, pausing SpaceTabs and closing the enlarged window. The overlay must disappear and no window may stay enlarged once its desktop is visible.
+- Repeat on the portrait display, with Reduce Motion, with a window that cannot resize, and with Screen Recording access on and off.
+- With two or more monitors, step through the windows of all of them, starting from each monitor. Windows from another monitor must come to the one in use and return to their exact frame, also when a tab is clicked on another monitor or a display is disconnected in between.
+- Without that access, start SpaceTabs and check that the explanation appears once, leaves focus where it was and only **Continue** leads to the macOS prompt. App outlines must keep the icon sharp and centred at every size, in light and dark appearance.
+
 ### Drop feedback
 
 - Place the portrait monitor to the left of the main display with a vertical offset. With each language selected, drop near the shared edge and near a far corner on a monitor with a paused or missing workspace. Check the reason and next action fit on the release display. The notice must leave focus and clicks with the underlying app.

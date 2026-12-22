@@ -40,6 +40,7 @@ struct SettingsState: Codable, Equatable, Sendable {
     let titles: [UUID: String]
     let windows: [WindowSnapshot]
     let trusted: Bool
+    let windowPreviewsAllowed: Bool
     let scanning: Bool
     let hasCompletedDiscovery: Bool
     let hasCompletedFullDiscovery: Bool
@@ -109,6 +110,7 @@ struct SettingsState: Codable, Equatable, Sendable {
         titles = model.titles
         windows = model.windows
         trusted = model.trusted
+        windowPreviewsAllowed = model.windowPreviewsAllowed
         scanning = model.scanning
         hasCompletedDiscovery = model.hasCompletedDiscovery
         hasCompletedFullDiscovery = model.hasCompletedFullDiscovery
@@ -181,6 +183,9 @@ struct SettingsState: Codable, Equatable, Sendable {
         if model.titles != titles { model.titles = titles }
         if model.windows != windows { model.windows = windows }
         if model.trusted != trusted { model.trusted = trusted }
+        if model.windowPreviewsAllowed != windowPreviewsAllowed {
+            model.windowPreviewsAllowed = windowPreviewsAllowed
+        }
         if model.scanning != scanning { model.scanning = scanning }
         if model.hasCompletedDiscovery != hasCompletedDiscovery { model.hasCompletedDiscovery = hasCompletedDiscovery }
         if model.hasCompletedFullDiscovery != hasCompletedFullDiscovery {

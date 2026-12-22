@@ -175,7 +175,8 @@ extension AppModel {
         if automatically {
             if applyAutomaticProfileIfReady() { return }
             guard !pendingTabs.isEmpty, !tabSelectionRunner.isPending, !busy, !scanning, !refreshInFlight,
-                !managementSuspended, !demo, !terminating, !configurationBlocked, discoveryStatus.canReportMatches
+                !managementSuspended, !demo, !terminating, !configurationBlocked, carousel == nil,
+                discoveryStatus.canReportMatches
             else { return }
         }
         guard discoveryStatus.canReportMatches else {

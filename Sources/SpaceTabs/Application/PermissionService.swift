@@ -13,6 +13,28 @@ enum PermissionService {
         NSWorkspace.shared.open(url)
     }
 
+    /// Screen Recording access. Only the carousel uses it, for in-memory window images.
+    static var windowPreviewsAllowed: Bool { CGPreflightScreenCaptureAccess() }
+    /// The user has answered the explanation shown at launch.
+    static var previewsOffered: Bool {
+        get { UserDefaults.standard.bool(forKey: "carousel.previewsOffered") }
+        set { UserDefaults.standard.set(newValue, forKey: "carousel.previewsOffered") }
+    }
+    private static var previewsRequested = false
+
+    static func requestWindowPreviews() {
+        previewsOffered = true
+        // The first request shows the macOS prompt and lists the app in System Settings.
+        CGRequestScreenCaptureAccess()
+        guard previewsRequested else {
+            previewsRequested = true
+            return
+        }
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+        else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     static func revealCurrentApplication() {
         NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
     }

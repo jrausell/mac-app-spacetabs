@@ -51,6 +51,17 @@ Desktop 1 → Work workspace      Desktop 2 → Personal workspace
 
 Workspaces reopen when SpaceTabs starts, including their saved apps. A monitor with one desktop needs no action. With several desktops, choose **Open** on the desktop you are viewing; SpaceTabs opens another one when it can tell which desktop you moved to. Turn this off, or start SpaceTabs at login, in **Settings → General → Startup**.
 
+## Focus on one window at a time
+
+1. Press **Control + Option + F**. The window you are using grows to 80% of the screen and the desktop behind it dims. If the focused window is not in a zone, SpaceTabs starts with the managed window in front.
+2. Press **Control + Option + Right** or **Left** to slide through the windows of every monitor. A strip at the top shows them all, grouped by monitor. Click a thumbnail to jump to it. A window from another monitor comes to the one you are using, and goes back when you move on or leave.
+3. Press **Control + Option + Return** to fill the screen, and again to return to 80%.
+4. Press **Control + Option + F** again or **Control + Option + Escape**, or click the dimmed desktop. Every window goes back to its place and the last one stays selected in its zone.
+
+You can work in the enlarged window as usual. After the strip fades, move the pointer to the top of the dimmed desktop to show it again.
+
+SpaceTabs explains once, when it starts, why it would like Screen Recording access: to show what is in your windows as they slide past. It is optional. Without it you see an outline of each app with its icon and name. To allow it later, choose **Settings → General → Window carousel → Allow Previews…** and allow SpaceTabs under Screen Recording. macOS may ask you to reopen SpaceTabs, and may ask again from time to time.
+
 ## Rename a setup
 
 In Settings, use the pencil beside the workspace selector to rename that workspace. In Profiles, open a profile’s **… → Rename…** menu. Names are independent, limited to 60 characters, and saved without replacing layouts, assignments, or IDs. A workspace can be renamed while closed or on another desktop; no window activation is needed.

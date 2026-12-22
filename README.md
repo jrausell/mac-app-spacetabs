@@ -84,6 +84,7 @@ Choose from five layout templates:
 | Drag to organize | Reorder tabs, move them between zones, or assign a window with a modified drag. |
 | Keyboard control | Customize shortcuts, navigate between zones, and search tabs and profiles. |
 | Focused-window zoom | Temporarily expand the focused managed window, then restore its previous size. |
+| Window carousel | Bring one window forward at 80% or full screen and slide through the others, then send them all back to their zones. |
 | Workspaces and profiles | Separate tabs and layouts per monitor/desktop, saved assignments, and per-workspace Show/Restore. |
 | Languages | Follow your Mac automatically, or choose English or Español in Settings. |
 | Everyday options | Name zones, start at login, and inspect persistent problem logs when an app behaves differently. |
@@ -144,6 +145,10 @@ For an external screen, see [Profiles and monitors](docs/MONITORS.md). Use **Mon
 | Show tab bars | Tap and release Control + Option + Command |
 | Search tabs and profiles | Control + Option + Space |
 | Zoom or restore the focused managed window | Control + Option + Return |
+| Open or leave the window carousel | Control + Option + F |
+| Leave the window carousel | Control + Option + Escape |
+| Change window in the carousel | Control + Option + Left / Right, or click a thumbnail |
+| Switch between 80% and full screen in the carousel | Control + Option + Return |
 | Focus A / B / C | Control + Option + 1 / 2 / 3 |
 | Previous / next tab in the active zone | Control + Option + Left / Right |
 | Move the selected tab to A / B | Control + Option + Shift + Left / Right |

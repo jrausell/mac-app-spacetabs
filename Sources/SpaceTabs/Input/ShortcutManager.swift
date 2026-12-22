@@ -7,11 +7,12 @@ final class ShortcutManager {
     enum Action: UInt32, CaseIterable {
         case focusA = 1
         case focusB, previous, next, moveA, moveB, release, showTabs, focusC, moveC, quickSwitcher, zoom, focusLeft,
-            focusRight, focusUp, focusDown, moveLeft, moveRight, moveUp, moveDown
+            focusRight, focusUp, focusDown, moveLeft, moveRight, moveUp, moveDown, carousel
         var label: String {
             switch self {
             case .quickSwitcher: L10n.tr("Search Tabs or Profiles · ⌃⌥Space")
             case .zoom: L10n.tr("Zoom / Restore Window · ⌃⌥↩")
+            case .carousel: L10n.tr("Window Carousel · ⌃⌥F")
             case .focusLeft: L10n.tr("Focus Left · ⌃⌥⌘←")
             case .focusRight: L10n.tr("Focus Right · ⌃⌥⌘→")
             case .focusUp: L10n.tr("Focus Up · ⌃⌥⌘↑")
@@ -38,7 +39,7 @@ final class ShortcutManager {
                 return ShortcutBinding(
                     key: ShortcutBinding.modifiersOnlyKey, modifiers: UInt32(controlKey | optionKey | cmdKey))
             }
-            let spatial = rawValue >= Action.focusLeft.rawValue
+            let spatial = (Action.focusLeft.rawValue...Action.moveDown.rawValue).contains(rawValue)
             let moving = [Action.moveA, .moveB, .moveC, .moveLeft, .moveRight, .moveUp, .moveDown].contains(self)
             return ShortcutBinding(
                 key: UInt32(key),
@@ -55,6 +56,7 @@ final class ShortcutManager {
             case .showTabs: kVK_ANSI_T
             case .quickSwitcher: kVK_Space
             case .zoom: kVK_Return
+            case .carousel: kVK_ANSI_F
             case .focusUp, .moveUp: kVK_UpArrow
             case .focusDown, .moveDown: kVK_DownArrow
             }
@@ -65,6 +67,10 @@ final class ShortcutManager {
     private var refs: [EventHotKeyRef] = []
     private var eventHandler: EventHandlerRef?
     private var modifierMonitor: ModifierShortcutMonitor?
+    /// Control + Option + Escape, taken only while the carousel is open.
+    private static let carouselExitID: UInt32 = 1000
+    private var carouselExit: EventHotKeyRef?
+    var exitCarousel: () -> Void = {}
     var handler: (Action) -> Void = { _ in }
 
     static func validateBindings(_ overrides: [UInt32: ShortcutBinding]) throws {
@@ -103,10 +109,13 @@ final class ShortcutManager {
                 let result = GetEventParameter(
                     event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                     MemoryLayout<EventHotKeyID>.size, nil, &id)
-                guard result == noErr, id.signature == 0x5354_4253, let action = Action(rawValue: id.id) else {
-                    return OSStatus(eventNotHandledErr)
-                }
+                guard result == noErr, id.signature == 0x5354_4253 else { return OSStatus(eventNotHandledErr) }
                 let manager = Unmanaged<ShortcutManager>.fromOpaque(context).takeUnretainedValue()
+                if id.id == ShortcutManager.carouselExitID {
+                    Task { @MainActor in manager.exitCarousel() }
+                    return noErr
+                }
+                guard let action = Action(rawValue: id.id) else { return OSStatus(eventNotHandledErr) }
                 Task { @MainActor in
                     manager.modifierMonitor?.cancel()
                     manager.handler(action)
@@ -152,6 +161,19 @@ final class ShortcutManager {
             }
         }
         return failures
+    }
+
+    func carouselChanged(open: Bool) {
+        guard open != (carouselExit != nil) else { return }
+        if let carouselExit {
+            UnregisterEventHotKey(carouselExit)
+            self.carouselExit = nil
+        } else {
+            RegisterEventHotKey(
+                UInt32(kVK_Escape), UInt32(controlKey | optionKey),
+                EventHotKeyID(signature: 0x5354_4253, id: Self.carouselExitID), GetEventDispatcherTarget(),
+                OptionBits(kEventHotKeyExclusive), &carouselExit)
+        }
     }
 
     func stop() {

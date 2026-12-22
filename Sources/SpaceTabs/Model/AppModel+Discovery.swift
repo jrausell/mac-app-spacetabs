@@ -14,6 +14,8 @@ extension AppModel {
             }
             if !managementSuspended || lastVisibleFrame == nil { lastVisibleFrame = frame }
         }
+        let previews = PermissionService.windowPreviewsAllowed
+        if windowPreviewsAllowed != previews { windowPreviewsAllowed = previews }
         let wasTrusted = trusted
         trusted = PermissionService.trusted
         if !trusted {
@@ -217,6 +219,7 @@ extension AppModel {
         }
         scanning = false
         guard !terminating else { return }
+        carousel?.windowsClosed(result.removed)
         if !replacementZones.isEmpty && !managementSuspended {
             perform {
                 var frames: [UUID: CGRect] = [:]
@@ -236,7 +239,9 @@ extension AppModel {
     }
 
     func adoptFocus(_ id: UUID?) {
-        guard !busy, !tabSelectionRunner.isPending, !managementSuspended, let id, let zone = tabs.zone(of: id),
+        // Visiting a window in the carousel does not change the tab selected in its zone.
+        guard carousel == nil, !busy, !tabSelectionRunner.isPending, !managementSuspended, let id,
+            let zone = tabs.zone(of: id),
             let window = windows.first(where: { $0.id == id }),
             NSWorkspace.shared.frontmostApplication?.processIdentifier == window.pid
         else { return }

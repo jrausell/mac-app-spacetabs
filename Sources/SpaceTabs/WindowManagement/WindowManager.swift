@@ -93,7 +93,7 @@ actor WindowManager: WindowLayoutAccess, WindowFocusAccess, WindowPresentationAc
             let pid = await MainActor.run(body: { NSWorkspace.shared.frontmostApplication?.processIdentifier }),
             let worker = sessions[pid]
         else { return nil }
-        let focused = await worker.focusedManagedID(timeout: timeout)
+        let focused = await worker.focusedManagedID(frontmost: pid, timeout: timeout)
         let currentPID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         return currentPID == pid ? focused : nil
     }

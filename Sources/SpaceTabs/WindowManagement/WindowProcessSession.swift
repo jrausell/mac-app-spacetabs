@@ -301,13 +301,15 @@ actor WindowProcessSession: WindowAccess, WindowPresentationAccess {
 
     // MARK: - Focus and presentation
 
-    func focusedManagedID(timeout: Float = 0.25) -> UUID? {
+    func focusedManagedID(frontmost pid: Int32, timeout: Float) -> UUID? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, timeout)
-        guard let app = value(system, kAXFocusedApplicationAttribute as CFString),
-            CFGetTypeID(app) == AXUIElementGetTypeID()
-        else { return nil }
-        let application = app as! AXUIElement
+        // Some apps, such as Spotify, make the system-wide question fail while they
+        // are in front. They still answer when asked directly.
+        let application =
+            if let app = value(system, kAXFocusedApplicationAttribute as CFString),
+                CFGetTypeID(app) == AXUIElementGetTypeID()
+            { app as! AXUIElement } else { AXUIElementCreateApplication(pid) }
         AXUIElementSetMessagingTimeout(application, timeout)
         guard let window = value(application, kAXFocusedWindowAttribute as CFString),
             CFGetTypeID(window) == AXUIElementGetTypeID()

@@ -41,6 +41,8 @@ extension AppModel {
     }
 
     func restoreZoom() async throws {
+        // Any other window action ends the carousel before it changes the layout.
+        carousel?.dismiss(by: self)
         guard let zoom = zoomedWindow else { return }
         if originals[zoom.id] == nil {
             zoomedWindow = nil
