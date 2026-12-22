@@ -5,6 +5,7 @@ Version numbers below describe local source milestones. They do not imply publis
 ## 0.9.0 — Unreleased
 
 - Add a window carousel. Control + Option + F enlarges a managed window to 80% of the screen over the dimmed desktop. Move through the windows of every monitor with the tab shortcuts or a strip of thumbnails grouped by monitor, switch to full screen, and leave with every window back in its zone. The windows slide past as one row of pictures. Those pictures need optional Screen Recording access, which SpaceTabs explains before macOS asks; without it each app appears as an outline with its icon and name.
+- Replace the presentation video with a new 75-second animation that covers tabs, two monitors, focus and the carousel. Its sources are in `docs/storyboard/film`.
 - Recognise the focused window of apps such as Spotify, so shortcuts act on it instead of on the display under the pointer.
 - Reopen saved workspaces when SpaceTabs starts, once their windows are known and the visible desktop is proven. Turn it off in Settings → General → Startup.
 - Fold an open sidebar when it is the only reason a window is too wide for its zone. If the window still does not fit, show both sizes.

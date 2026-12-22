@@ -6,7 +6,7 @@
   <img src="Resources/icon-main-transparent.png" width="112" height="112" alt="SpaceTabs app icon">
 </p>
 
-<h2 align="center">Your windows. Your zones. One desktop.</h2>
+<h2 align="center">Your windows. Your zones. Every monitor.</h2>
 
 <p align="center">A native macOS window manager with independent tabs in every zone.</p>
 
@@ -23,12 +23,12 @@
   <a href="docs/assets/spacetabs-presentation.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-layout.svg">
-      <img src="docs/assets/spacetabs-presentation.gif" width="960" alt="SpaceTabs animated presentation: organize windows into zones, switch independent tabs, and use keyboard shortcuts">
+      <img src="docs/assets/spacetabs-presentation.webp" width="960" alt="SpaceTabs animated presentation: drag windows into zones, switch independent tabs, move a window to a vertical monitor, and browse every window in the carousel">
     </picture>
   </a>
 </p>
 
-[Watch the full 70-second presentation](docs/assets/spacetabs-presentation.mp4) · 2560 × 1440, 30 fps. *Animated illustration, not a screen recording.*
+[Watch the full 75-second presentation with sound](docs/assets/spacetabs-presentation.mp4) · 1920 × 1080, 30 fps. *Animated illustration, not a screen recording.*
 
 SpaceTabs gives each part of your desktop its own group of app windows. Keep notes on the left, your main work in B, and a terminal nearby. Switch tabs inside one zone while the other zones keep their selections. **Choose which windows become tabs, and keep your other apps working as usual.**
 
@@ -197,7 +197,7 @@ You are welcome to use, modify, and fork the code under [GNU GPLv3](LICENSE). Up
 | [Desktop right-click menu](docs/DESKTOP_MENU.md) | Enable the Finder extension and access workspace actions on each monitor. |
 | [Profiles and monitors](docs/MONITORS.md) | Select a screen, save profiles, and handle disconnects and reconnects. |
 | [Architecture](docs/ARCHITECTURE.md) | Source map, ownership, concurrency, and behavior contracts. |
-| [Presentation video](docs/storyboard/VIDEO.md) | Render the illustrated desktop demo and its original soundtrack. |
+| [Presentation video](docs/storyboard/VIDEO.md) | Scenes, sources, and how to render the animation and its original soundtrack. |
 | [Localization](docs/LOCALIZATION.md) | Language selection, translation catalogs, and adding a language. |
 | [Development](docs/DEVELOPMENT.md) | Toolchain, scripts, formatting, and CI. |
 | [Configuration](docs/CONFIGURATION.md) | Local files, validation, compatibility, and data safety. |

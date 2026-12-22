@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+#im{position:absolute;inset:-60px;width:2040px;height:1200px}#sh{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#1b1238b0,#0d0922e8)}
+.c{position:absolute;left:0;right:0;text-align:center;color:#fff}</style><body><img id="im"><div id="sh"></div>
+<div class="c" id="i" style="top:120px"><img src="icon.png" style="width:330px"></div>
+<div class="c" id="n" style="top:452px;font-size:170px;font-weight:900;letter-spacing:-.05em;line-height:1">SpaceTabs</div>
+<div class="c" id="g" style="top:648px;font-size:46px;font-weight:600;letter-spacing:-.02em;color:#ffdcc0">Your windows. Your zones. Every monitor.</div>
+<div class="c" id="u" style="top:768px"><span style="display:inline-block;background:#fff;color:#1f1d38;border-radius:99px;padding:22px 52px;font-size:46px;font-weight:750;letter-spacing:-.02em;box-shadow:0 20px 60px #0007">github.com/jrausell/mac-app-spacetabs</span></div>
+<div class="c" id="o" style="top:912px;font-size:32px;font-weight:600;color:#ffffffc8"><b style="color:#ffb45c">Open source</b> &nbsp;·&nbsp; GPLv3 &nbsp;·&nbsp; macOS 15+</div>
+<script src="common.js"></script><script>
+window.seek=async t=>{const f=Math.round(t*30),T=70.2,k=io(P(t,T,.6)),im=$('#im');im.src=`r3d/f/${String(f).padStart(4,'0')}.png`;await im.decode();im.style.inset=0;im.style.width='1920px';im.style.height='1080px';im.style.filter=`blur(${22*k}px)`;im.style.transform=`scale(${1+.06*k})`;$('#sh').style.opacity=k;
+ [['#i',.3],['#n',.6],['#g',1.2],['#u',1.8],['#o',2.4]].forEach(([q,d])=>{const e=$(q),s=spring(t-T-d,.6,14);e.style.opacity=P(t,T+d,.12);e.style.transform=`translateY(${mix(70,0,s)}px) scale(${mix(.82,1,s)})`})};
+</script>

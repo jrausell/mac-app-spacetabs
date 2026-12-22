@@ -1,0 +1,146 @@
+<!doctype html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-apple-system,"SF Pro Text",system-ui;-webkit-font-smoothing:antialiased;color:#1d1f27}
+body.clear{background:transparent}
+#desk{position:absolute;left:0;overflow:hidden}
+#wall{position:absolute;inset:0;width:100%;height:100%}
+#menu{position:absolute;left:0;right:0;top:0;height:36px;background:rgba(255,255,255,.62);display:flex;align-items:center;padding:0 20px;gap:24px;font-size:17px;font-weight:500;z-index:900}
+#menu b{font-weight:700}#menu .r{margin-left:auto;display:flex;gap:20px}
+#dock{position:absolute;left:50%;bottom:10px;height:82px;padding:9px 12px;border-radius:24px;background:rgba(255,255,255,.45);box-shadow:0 8px 30px rgba(20,20,60,.25),inset 0 0 0 1px rgba(255,255,255,.5);display:flex;gap:11px;transform:translateX(-50%);z-index:890}
+.ic{width:64px;height:64px;border-radius:15px;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 5px rgba(0,0,0,.2);flex:none}
+.ic svg{width:62%;height:62%}.ic.app{background:none!important;box-shadow:none}.ic.app img{width:72px;height:72px}
+.win{position:absolute;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.14),0 22px 55px rgba(18,16,50,.34);transform-origin:50% 60%}
+.tb{height:42px;display:flex;align-items:center;padding:0 16px;gap:9px;background:#f3f3f5;border-bottom:1px solid #e0e0e4;font-size:16px;font-weight:600;color:#55575f;position:relative;white-space:nowrap}
+.tb i{width:14px;height:14px;border-radius:50%;background:#ff5f57}.tb i:nth-child(2){background:#febc2e}.tb i:nth-child(3){background:#28c840}
+.tb span{position:absolute;left:0;right:0;text-align:center}
+.bd{position:absolute;inset:42px 0 0 0;overflow:hidden;font-size:18px;line-height:1.45;white-space:nowrap}
+.dark .tb{background:#24262f;border-color:#15161c;color:#a9adba}
+.side{position:absolute;left:0;top:0;bottom:0;padding:16px 14px;overflow:hidden}
+.main{position:absolute;right:0;top:0;bottom:0;overflow:hidden}
+.zone{position:absolute;border-radius:20px;z-index:5}
+.bar{position:absolute;height:46px;border-radius:13px;background:#292c35;box-shadow:0 6px 18px rgba(10,10,30,.3);color:#c9ccd6;display:flex;align-items:center;gap:4px;padding:0 8px;font-size:17px;font-weight:550;z-index:800;overflow:hidden;white-space:nowrap}
+.bar b{width:30px;text-align:center;font-weight:800;font-size:19px}
+.bar u{text-decoration:none;padding:7px 14px;border-radius:9px;display:flex;gap:8px;align-items:center}
+.bar u.on{background:#474c5b;color:#fff}
+.bar .ic{width:22px;height:22px;border-radius:6px}
+.tile{position:absolute;z-index:850;border-radius:20px;display:grid;place-items:center;font-weight:900;color:#fff;letter-spacing:-.045em;box-shadow:0 26px 60px rgba(15,15,50,.4);overflow:hidden;white-space:nowrap}
+#dim{position:absolute;inset:0;background:#0d0b22;z-index:950}
+#cap{position:absolute;inset:0;z-index:1000;display:grid;place-items:center}
+#cap div{grid-area:1/1;font-weight:900;letter-spacing:-.05em;color:#fff;line-height:.9;white-space:nowrap;text-shadow:0 14px 50px rgba(0,0,0,.45)}
+#cur{position:absolute;z-index:940;width:44px;height:60px;filter:drop-shadow(0 4px 5px rgba(0,0,0,.4))}
+.mut{color:#8b8e99}.pill{display:inline-block;border-radius:99px;padding:3px 13px;font-weight:650;font-size:15px}
+.row{display:flex;gap:12px;align-items:center}
+.av{width:38px;height:38px;border-radius:50%;flex:none}
+</style>
+<body><div id="desk"></div><div id="dim"></div><div id="cap"></div>
+<script>
+const Q=new URLSearchParams(location.search),MODE=Q.get('mode')||'film';
+const $=s=>document.querySelector(s),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const P=(t,a,d)=>clamp((t-a)/d);
+const io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, out=x=>1-Math.pow(1-x,4);
+const spring=(x,z=.62,w=15)=>x<=0?0:1-Math.exp(-z*w*x)*(Math.cos(w*Math.sqrt(1-z*z)*x)+z/Math.sqrt(1-z*z)*Math.sin(w*Math.sqrt(1-z*z)*x));
+const mix=(a,b,k)=>a+(b-a)*k;
+const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const ICON={
+ finder:['linear-gradient(#6fc6ff,#2a86f2)',S('<path d="M8 8v2M16 8v2M7 15c3 2.6 7 2.6 10 0"/>')],
+ browser:['linear-gradient(#46b0ff,#1561e0)',S('<circle cx="12" cy="12" r="9.5"/><path d="M15.8 8.2 13.6 13.6 8.2 15.8 10.4 10.4Z" fill="#fff"/>')],
+ mail:['linear-gradient(#58c4ff,#1a74f0)',S('<rect x="2.5" y="5.5" width="19" height="13.5" rx="2.5"/><path d="m3.5 7 8.500 6.500L20.500 7"/>')],
+ slack:['linear-gradient(#7b3f8c,#4a154b)',S('<path d="M9.500 3.500 7.500 20.500M16.500 3.500 14.500 20.500M4 9h17M3 15h17"/>','none',2.6)],
+ notes:['linear-gradient(#ffe27a,#f8b81f)',S('<path d="M5 7h14M5 12h14M5 17h9"/>','none',2.4)],
+ spotify:['linear-gradient(#36dc70,#14a349)',S('<path d="M5 14v-4M9.700 18V6M14.300 15.500v-7M19 14v-4"/>','none',2.8)],
+ term:['linear-gradient(#444957,#17191f)',S('<path d="m4.500 7 5 5-5 5M12.500 17.500h7"/>','none',2.5)],
+ claude:['linear-gradient(#e58a68,#c75f3c)',S('<path d="M4 5.500h16v11h-9l-4 3.500v-3.500H4Z"/><path d="M8.500 11h.1M12 11h.1M15.500 11h.1" stroke-width="2.600"/>')],
+ code:['linear-gradient(#45a7f5,#2358c7)',S('<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14"/>')],
+ draw:['linear-gradient(#a99bff,#6250de)',S('<path d="m4 20 1.200-4.700L16.500 4l3.500 3.500L8.700 18.800Z"/>')],
+ cal:['linear-gradient(#ff7a70,#e23b3b)',S('<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 2.800v4M16 2.800v4"/>')],
+ chat:['linear-gradient(#6fe884,#23b845)',S('<path d="M12 4.500c5 0 9 3 9 7s-4 7-9 7c-1 0-2-.100-3-.400L4.500 20l1-3.500C4 15.200 3 13.500 3 11.500c0-4 4-7 9-7Z" fill="#fff"/>')]};
+const ic=k=>k=='st'?`<div class="ic app"><img src="icon.png"></div>`:`<div class="ic" style="background:${ICON[k][0]}">${ICON[k][1]}</div>`;
+const line=(w,c='#e4e5ea',h=11)=>`<div style="width:${w};height:${h}px;border-radius:9px;background:${c};margin:9px 0"></div>`;
+const K='#c678dd',G='#98c379',B='#61afef',Y='#e5c07b',c=(s,x)=>`<span style="color:${x}">${s}</span>`;
+const APP={
+ browser:['Lumen — Launch page',`<div style="position:absolute;inset:0;background:linear-gradient(135deg,#fff3e6,#ffd9d9 45%,#d8d5ff)"><div class="row" style="height:46px;background:#fff;padding:0 16px;gap:14px;color:#9a9ca6"><b style="font-size:22px">‹ ›</b><div style="flex:1;background:#eff0f3;border-radius:9px;padding:4px 16px;color:#555">lumen.example</div></div><div class="row" style="padding:20px 40px;justify-content:space-between"><b style="font-size:24px">● lumen</b><span class="row" style="gap:28px;font-weight:550">Product<span>Pricing</span><span class="pill" style="background:#1d1f27;color:#fff;font-size:17px;padding:7px 20px">Sign up</span></span></div><div style="padding:24px 40px"><div style="font-size:72px;font-weight:800;letter-spacing:-.04em;line-height:1">Light that<br>follows you.</div><div style="font-size:23px;margin:20px 0 24px;color:#5b5c6b">The desk lamp that knows when you focus.</div><span class="pill" style="background:#ff6a3d;color:#fff;font-size:20px;padding:11px 28px">Pre-order</span></div><svg style="position:absolute;right:4%;bottom:0;width:36%" viewBox="0 0 300 300"><circle cx="118" cy="135" r="100" fill="#ffd36b" opacity=".45"/><path d="M200 292V150L112 78" stroke="#2b2b45" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="m62 118 76-74 28 62Z" fill="#ff6a3d" stroke="#ff6a3d" stroke-width="12" stroke-linejoin="round"/><rect x="138" y="282" width="124" height="18" rx="9" fill="#2b2b45"/></svg></div>`],
+ claude:['Claude',`<div style="position:absolute;inset:0;background:#faf8f3"><div class="side" style="width:210px;background:#f1ede4;font-size:17px"><b>+ New chat</b><div class="mut" style="margin:16px 0 6px;font-size:15px">Recents</div><div style="background:#e5dfd2;border-radius:8px;padding:5px 10px;margin:0 -8px">Launch copy</div><div style="padding:5px 2px">Pricing table</div><div style="padding:5px 2px">Fix login bug</div></div><div class="main" style="left:210px;padding:30px 44px;font-size:20px"><div style="background:#ece6d9;border-radius:16px;padding:12px 20px;display:inline-block;margin-bottom:22px">Give me three headlines for the launch</div><div style="font-family:ui-serif,Georgia;font-size:23px;line-height:1.7">Here are three directions:<br><b>1.</b> Light that follows you.<br><b>2.</b> Your desk, on your side.<br><b>3.</b> Focus has a glow.</div><div style="position:absolute;left:44px;right:44px;bottom:26px;border:1.5px solid #d9d2c3;background:#fff;border-radius:18px;padding:16px 20px" class="mut">Reply to Claude…</div></div></div>`],
+ draw:['Launch flow — Excalidraw',`<div style="position:absolute;inset:0;background:#fff;background-image:radial-gradient(#dcdde6 1.6px,transparent 1.6px);background-size:26px 26px"><svg viewBox="0 0 900 560" style="width:100%;height:100%" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" font-family="Chalkboard SE,Marker Felt" font-size="34"><path d="M62 92c60-7 160-3 214 1 3 40 4 76-1 108-70 5-150 5-212-1-4-35-4-70-1-108Z" stroke="#3f7ff0" fill="#dbe9ff"/><path d="M350 250c60-7 160-3 214 1 3 40 4 76-1 108-70 5-150 5-212-1-4-35-4-70-1-108Z" stroke="#e8683a" fill="#ffe3d6"/><path d="M640 92c60-7 140-3 194 1 3 40 4 76-1 108-70 5-130 5-192-1-4-35-4-70-1-108Z" stroke="#2f9e62" fill="#d8f5e3"/><path d="M280 160c60 4 110 30 140 78m-4-24 5 26-25-8M566 300c60-6 110-32 148-86m-26 7 28-10 2 29" stroke="#33354a"/><g fill="#33354a" stroke="none"><text x="118" y="158">Sketch</text><text x="410" y="318">Build</text><text x="684" y="158">Launch!</text><text x="70" y="430" fill="#e8683a">Friday, 10:00</text></g><path d="M68 446c70-8 150-6 206-2" stroke="#e8683a"/></svg></div>`],
+ code:['Lamp.swift',`<div style="position:absolute;inset:0;background:#1f222b;color:#abb2bf;font:19px/1.65 ui-monospace,'SF Mono',Menlo;padding:18px 26px">${[c('import',K)+' SwiftUI','',c('struct',K)+' '+c('Lamp',Y)+': View {','  @State '+c('var',K)+' glow = '+c('0.6',Y),'','  '+c('var',K)+' body: '+c('some',K)+' View {','    '+c('Circle',B)+'()','      .'+c('fill',B)+'(.orange)','      .'+c('opacity',B)+'(glow)','      .'+c('onTapGesture',B)+' { glow = '+c('1',Y)+' }','  }','}'].map((l,i)=>`<span style="color:#525866;display:inline-block;width:46px">${i+1}</span>${l.replace(/^ +/,m=>'&nbsp;'.repeat(m.length))}`).join('<br>')}</div>`,1],
+ term:['Terminal — zsh',`<div style="position:absolute;inset:0;background:#15171d;color:#d6d9e2;font:19px/1.6 ui-monospace,'SF Mono',Menlo;padding:16px 20px">${c('~/lumen',B)} ${c('main',K)}<br>${c('❯',G)} npm run build<br>${c('✓',G)} 214 modules built<br>${c('✓',G)} 48 tests passed<br>${c('❯',G)} git push<br>${c('To github.com:lumen/web','#7d8494')}<br>${c('❯',G)} <span style="background:#d6d9e2">&nbsp;</span></div>`,1],
+ notes:['Notes',`<div style="padding:18px 24px"><b style="font-size:29px;letter-spacing:-.02em">Launch day</b>${[['Finish the headline',1],['Export the images',1],['Test the checkout',0],['Write the email',0],['Order the pizza',0]].map(([s,d])=>`<div class="row" style="margin-top:11px;font-size:20px"><span style="width:23px;height:23px;border-radius:50%;border:2.500px solid #f2b01e;background:${d?'#f2b01e':'none'}"></span><span style="${d?'color:#a4a6ae;text-decoration:line-through':''}">${s}</span></div>`).join('')}</div>`],
+ mail:['Inbox — 128 unread',`${[['Vera','Final images for tomorrow','#ff9b71'],['Print shop','Your order is ready','#7aa5ff'],['Omar','Re: Re: Re: headline','#66cf98'],['Newsletter','10 ways to focus','#c99bff'],['Payments','Your invoice','#ffc94f'],['Vera','One more thing…','#ff9b71']].map(([a,b,k],i)=>`<div class="row" style="padding:12px 20px;border-bottom:1px solid #ececf0;${i?'':'background:#e4efff'}"><div class="av" style="background:${k}"></div><div style="line-height:1.300"><b>${a}</b><br><span class="mut">${b}</span></div></div>`).join('')}`],
+ slack:['Slack — launch',`<div class="side" style="width:170px;background:#4a154b;color:#e7d5e8;font-size:17px;line-height:1.900"><b style="color:#fff">Lumen</b><br># general<br><span style="background:#7b3f8c;margin:0 -6px;padding:3px 26px 3px 6px;border-radius:7px;color:#fff"># launch</span><br># design<br># random</div><div class="main" style="left:170px;padding:16px 20px">${[['Omar','Is the page live yet?','#66cf98'],['Vera','Almost! 5 minutes','#ff9b71'],['Omar','You said that an hour ago','#66cf98'],['Kai','🚀🚀🚀','#7aa5ff']].map(([a,b,k])=>`<div class="row" style="margin-bottom:14px"><div class="av" style="background:${k};border-radius:10px"></div><div style="line-height:1.300"><b>${a}</b><br>${b}</div></div>`).join('')}</div>`],
+ spotify:['Spotify',`<div style="position:absolute;inset:0;background:linear-gradient(#5a3f8f,#15151b 75%);color:#fff;padding:22px 24px"><div class="row" style="gap:20px"><div style="width:120px;height:120px;border-radius:10px;background:conic-gradient(from 40deg,#ff8a5c,#ffd36b,#7ce0c3,#7a8cff,#ff8a5c);box-shadow:0 10px 24px #0006"></div><div><div style="opacity:.700;font-size:16px">Playlist</div><b style="font-size:33px;letter-spacing:-.02em">Deep Focus</b><div style="opacity:.700">42 songs</div></div></div>${['Morning Desk','Slow Orbit','Paper Lamps','Blue Hour'].map((s,i)=>`<div class="row" style="margin-top:14px;${i?'opacity:.800':'color:#3be077;font-weight:650'}"><span style="width:22px">${i+1}</span>${s}</div>`).join('')}</div>`,1],
+ cal:['Calendar',`<div style="padding:14px 20px"><b style="font-size:26px">This week</b><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:12px;font-size:15px">${['Mon','Tue','Wed','Thu','Fri'].map((d,i)=>`<div><div class="mut" style="text-align:center">${d}</div>${[['#dbe9ff','#2766d8','Standup'],['#ffe3d6','#cf531f','Review'],['#d8f5e3','#1f8a50','Launch']].map(([a,b,s],j)=>(i*2+j)%3==0||(i==4)?`<div style="background:${a};color:${b};border-left:4px solid ${b};border-radius:6px;padding:5px 7px;margin-top:8px;font-weight:650;height:${48+j*16}px;overflow:hidden">${s}</div>`:`<div style="height:${34+j*12}px"></div>`).join('')}</div>`).join('')}</div></div>`],
+ chat:['Messages',`<div style="padding:18px 20px;display:flex;flex-direction:column;gap:10px;font-size:19px"><span style="align-self:flex-start;background:#e9e9ee;border-radius:19px;padding:8px 17px">Dinner tonight?</span><span style="align-self:flex-end;background:#2f8bff;color:#fff;border-radius:19px;padding:8px 17px">If I find the window…</span><span style="align-self:flex-start;background:#e9e9ee;border-radius:19px;padding:8px 17px">😂</span></div>`]};
+const NAME={browser:'Browser',claude:'Claude',draw:'Excalidraw',code:'Code',term:'Terminal',notes:'Notes',mail:'Mail',slack:'Slack',spotify:'Spotify',cal:'Calendar',chat:'Messages'};
+const COL={A:'#ff9d2e',B:'#3b8bff',C:'#2cc98c'};
+const GRAD={A:'linear-gradient(160deg,#ffc04d,#ff6f2c)',B:'linear-gradient(160deg,#45b4ff,#2746e0)',C:'linear-gradient(160deg,#6fdf87,#17ab93)'};
+// messy: x,y,w,h on a 1920x1200 desktop, in opening order
+const MESS=[['notes',150,150,560,430],['browser',560,110,1000,690],['mail',90,430,600,520],['slack',1130,420,680,470],['term',420,560,640,400],['spotify',1330,120,500,470],['claude',300,230,900,600],['cal',1010,660,700,400],['code',730,330,740,560],['chat',120,730,460,330],['draw',860,180,820,560]];
+const ZN={A:['notes','cal','mail'],B:['browser','claude','draw','code'],C:['term','slack','spotify','chat']};
+const TALL={A:['draw','code'],B:['slack','spotify','chat']};
+const WALL=`<svg id="wall" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g0" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffc9a3"/><stop offset=".45" stop-color="#f59ab5"/><stop offset="1" stop-color="#7c7ff0"/></linearGradient><linearGradient id="g1" x1="0" x2="1" y2=".6"><stop stop-color="#ff8f7a"/><stop offset="1" stop-color="#8b63e6"/></linearGradient><linearGradient id="g2" x1="0" x2="1" y2=".5"><stop stop-color="#b45be0"/><stop offset="1" stop-color="#3f62ea"/></linearGradient><linearGradient id="g3" x1="0" x2="1"><stop stop-color="#5a45cf"/><stop offset="1" stop-color="#1f3fbd"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#g0)"/><path d="M0 520C300 330 560 640 900 470S1400 230 1600 330V1000H0Z" fill="url(#g1)" opacity=".85"/><path d="M0 700C340 540 600 830 980 650S1440 470 1600 540V1000H0Z" fill="url(#g2)" opacity=".9"/><path d="M0 880C320 750 680 950 1040 830S1460 720 1600 760V1000H0Z" fill="url(#g3)"/></svg>`;
+const deskEl=$('#desk'),wins={},bars={},zoneEls={},tiles={};
+function build(sets){
+ const dock=['finder','browser','mail','slack','notes','cal','claude','code','draw','term','spotify','chat','st'];
+ deskEl.innerHTML=WALL+`<div id="menu"><svg width="19" height="19" viewBox="0 0 20 20"><rect x="1" y="1" width="8" height="8" rx="2.500"/><rect x="11" y="1" width="8" height="8" rx="2.500"/><rect x="1" y="11" width="8" height="8" rx="2.500"/><rect x="11" y="11" width="8" height="8" rx="2.500"/></svg><b>SpaceTabs</b>File<span>Edit</span><span>View</span><span>Window</span><div class="r"><span>Fri 9:41</span></div></div><div id="dock">${dock.map(ic).join('')}</div><svg id="cur" viewBox="0 0 22 30"><path d="M2 2v21l5.200-4.600 3.500 8.100 4-1.700-3.500-8L18.500 16Z" fill="#111" stroke="#fff" stroke-width="1.800" stroke-linejoin="round"/></svg>`;
+ for(const [z,a] of Object.entries(sets)){
+  const e=document.createElement('div');e.className='zone';e.style.border=`4px solid ${COL[z]}`;deskEl.append(e);zoneEls[z]=e;
+  const b=document.createElement('div');b.className='bar';b.innerHTML=`<b style="color:${COL[z]}">${z}</b>`+a.map((k,i)=>`<u class="${i?'':'on'}" style="${i?'':`box-shadow:inset 0 -3px 0 ${COL[z]}`}">${ic(k)}${NAME[k]}</u>`).join('');deskEl.append(b);bars[z]=b;
+  const q=document.createElement('div');q.className='tile';q.style.background=GRAD[z];q.innerHTML=`<span>${{A:'EVERYTHING',B:'PLACE.',C:'IN ITS'}[z]}</span>`;deskEl.append(q);tiles[z]=q;
+ }
+ for(const k of Object.values(sets).flat()){const w=document.createElement('div');w.className='win'+(APP[k][2]?' dark':'');w.innerHTML=`<div class="tb"><i></i><i></i><i></i><span>${APP[k][0]}</span></div><div class="bd">${APP[k][1]}</div>`;deskEl.append(w);wins[k]=w}
+}
+function zones(W,H){const m=16,T=36+m,Bm=H-92-m,h=Bm-T,g=16;
+ if(H>W){const a=(h-g)/2;return{A:[m,T,W-2*m,a],B:[m,T+a+g,W-2*m,a]}}
+ const lw=Math.round((W-2*m-g)*.36),ah=(h-g)/2;return{A:[m,T,lw,ah],C:[m,T+ah+g,lw,ah],B:[m+lw+g,T,W-2*m-g-lw,h]}}
+const inner=([x,y,w,h])=>[x+10,y+64,w-20,h-74];
+const put=(e,[x,y,w,h])=>{e.style.left=x+'px';e.style.top=y+'px';e.style.width=w+'px';e.style.height=h+'px'};
+// ---- times (100 BPM, beat .6s) ----
+const HAND=5.4,DROP=9.6,PULL=15.6;
+const CLICKS=[[5.7,'slack',1500,560],[6.3,'mail',240,760],[6.9,'browser',640,300],[7.5,'code',1250,840],[8.1,'spotify',1700,330],[8.7,null,0,0]];
+function film(t,view){
+ let W=1920,H=1200,oy=0;
+ if(view=='film'){const k=t<11?io(P(t,HAND+.05,.7)):1-io(P(t,PULL-.65,.6));H=mix(1200,1080,k);oy=mix(-60,0,k)}
+ deskEl.style.width=W+'px';deskEl.style.height=H+'px';deskEl.style.top=oy+'px';
+ const Z=zones(W,H),order=ZN;let zt=100;
+ MESS.forEach(([k,x,y,w,h],i)=>{
+  const e=wins[k],t0=.6+i*.3,s=spring(t-t0,.55,17);
+  let r=[x,y+(H-1200)*.6,w,h],sc=mix(.55,1,s),op=P(t,t0,.08),z=100+i;
+  CLICKS.forEach(([ct,ck],n)=>{if(ck==k&&t>=ct){z=200+n;sc=1+.035*Math.sin(Math.PI*P(t,ct,.22))}});
+  const zn=Object.keys(order).find(q=>order[q].includes(k)),idx=order[zn].indexOf(k),dst=inner(Z[zn]);
+  const f0=DROP+({A:0,C:.15,B:.3}[zn])+(idx?.0:.12);
+  if(t>=DROP){z=300-idx*10+(idx?0:200);const f=spring(t-f0,.74,11);r=r.map((v,j)=>mix(v,dst[j],f));sc=1+.05*Math.sin(Math.PI*P(t,f0,.35));
+   if(idx)op=1-P(t,f0+.45,.15);}
+  put(e,r);e.style.zIndex=z;e.style.opacity=op;e.style.transform=`scale(${sc})`;e.style.visibility=op>0?'visible':'hidden';
+ });
+ for(const z in Z){const o=DROP+{A:0,C:.15,B:.3}[z],k=spring(t-o,.6,16),v=t>=o;
+  put(zoneEls[z],Z[z]);zoneEls[z].style.opacity=v?1:0;zoneEls[z].style.background=COL[z]+(Math.round(mix(110,38,P(t,o,.9)))).toString(16).padStart(2,'0');zoneEls[z].style.transform=`scale(${mix(.9,1,k)})`;
+  const [x,y,w]=Z[z],bk=spring(t-o-.45,.6,16);put(bars[z],[x+10,y+10,w-20,46]);bars[z].style.opacity=P(t,o+.45,.1);bars[z].style.transform=`translateY(${mix(-26,0,bk)}px)`;
+  // colour tiles carry the words
+  const ti={A:12,C:12.6,B:13.2}[z],q=tiles[z],inn=spring(t-ti,.58,17),ex=io(P(t,14.55+{A:0,C:.08,B:.16}[z],.4));
+  put(q,Z[z]);q.style.visibility=t>=ti&&ex<1?'visible':'hidden';q.style.transform=`scale(${mix(1.5,1,inn)})`;q.style.opacity=P(t,ti,.07);q.style.clipPath=`inset(0 0 ${ex*100}% 0 round 20px)`;
+  q.firstChild.style.fontSize={A:w*.146,C:w*.25,B:w*.262}[z]+'px';
+ }
+ if(t>=11.1&&t<12.4){const c=t<11.6,s=spring(t-(c?11.1:11.6),.6,18),e=wins[c?'claude':'browser'];put(e,inner(Z.B));e.style.visibility='visible';e.style.opacity=1;e.style.zIndex=520;e.style.transform=`scale(${mix(1.045,1,s)})`}
+ if(t>=10.9)[...bars.B.querySelectorAll('u')].forEach((u,i)=>{const on=i==(t>=11.1&&t<11.6?1:0);u.className=on?'on':'';u.style.boxShadow=on?`inset 0 -3px 0 ${COL.B}`:''});
+ // cursor
+ let cx=1050,cy=620;const path=[[4.6,1050,620],...CLICKS.filter(c=>c[1]).map(c=>[c[0]-.06,c[2],c[3]]),[9.15,1395,H-48],[20,1395,H-48]];
+ for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1];if(t>=a[0]){const k=io(P(t,Math.max(a[0]+.1,b[0]-.5),.5));cx=mix(a[1],b[1],b[0]==20?0:k);cy=mix(a[2],b[2],b[0]==20?0:k)}}
+ const cu=$('#cur');cu.style.left=cx+'px';cu.style.top=cy+'px';cu.style.opacity=1-P(t,DROP+.1,.3);
+ const pr=CLICKS.filter(c=>c[1]).map(c=>c[0]).concat(9.3).reduce((m,c)=>Math.max(m,Math.sin(Math.PI*P(t,c-.05,.2))),0);cu.style.transform=`scale(${1-.2*pr})`;cu.style.transformOrigin='0 0';
+ const st=deskEl.querySelector('#dock .app');st.style.transform=`translateY(${-30*Math.sin(Math.PI*P(t,9.3,.4))}px) scale(${1+.15*Math.sin(Math.PI*P(t,9.2,.5))})`;
+ // big captions
+ let dim=0,cap='';
+ if(view=='film'){
+  dim=.62*(P(t,6.45,.25)-P(t,8.55,.3));
+  [['WHERE',6.6,7.2,400],['WAS',7.2,7.8,560],['IT?',7.8,8.75,760]].forEach(([s,a,b,f])=>{if(t>=a&&t<b){const k=spring(t-a,.5,20),q=P(t,b-.12,.12)*(s=='IT?'?1:0);cap=`<div style="font-size:${f}px;transform:scale(${mix(1.55,1,k)+.03*(t-a)+q*.5}) rotate(${{WHERE:-3,WAS:2,'IT?':-4}[s]}deg);opacity:${P(t,a,.05)*(1-q)}">${s}</div>`}});
+ }
+ $('#dim').style.opacity=dim;$('#cap').innerHTML=cap;
+}
+function still(tall){const W=tall?1080:1920,H=tall?1920:1080;deskEl.style.width=W+'px';deskEl.style.height=H+'px';const Z=zones(W,H),st=tall?TALL:ZN;
+ for(const z in st){put(zoneEls[z],Z[z]);zoneEls[z].style.background=COL[z]+'26';const [x,y,w]=Z[z];put(bars[z],[x+10,y+10,w-20,46]);tiles[z].style.visibility='hidden';st[z].forEach((k,i)=>{put(wins[k],inner(Z[z]));wins[k].style.zIndex=100-i;wins[k].style.visibility=i?'hidden':'visible'})}
+ $('#cur').style.display='none';$('#dim').style.opacity=0;if(tall)deskEl.querySelector('#dock').style.transform='translateX(-50%) scale(.98)'}
+function word(){document.body.className='clear';deskEl.remove();$('#dim').remove();document.documentElement.style.background='transparent';
+ $('#cap').innerHTML=`<div style="text-shadow:none;font-size:${Q.get('s')}px;${Q.get('g')?`background:${Q.get('g')};-webkit-background-clip:text;color:transparent;padding:.05em .08em`:`color:${Q.get('c')||'#1c1a33'}`}">${Q.get('w')}</div>`}
+if(MODE=='word')word();else if(MODE=='tall'){build(TALL);still(1)}else if(MODE=='main'){build(ZN);still(0)}else if(MODE=='main2'){ZN.B=['browser','claude'];ZN.C=['term'];build(ZN);still(0)}else build(ZN);
+window.seek=t=>{if(MODE=='film'||MODE=='laptop')film(t,MODE)};seek(+Q.get('t')||0);
+</script>

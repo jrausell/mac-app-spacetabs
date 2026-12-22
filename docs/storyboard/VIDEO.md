@@ -1,46 +1,55 @@
 # Presentation video
 
-The current presentation demonstrates SpaceTabs on an illustrated macOS desktop inside a 27-inch 16:9 monitor silhouette. The opening shows the transparent app icon and name immediately. The desktop includes a macOS menu bar, Dock, native app-window chrome, and colored zone borders. Dark gray tab panels remain visibly separate from the external app windows.
+The current presentation runs for 75.6 seconds at 1920 × 1080 and 30 fps. It alternates a 3D desk (a MacBook, a Mac mini, one monitor and then a second, vertical one) with close views of an illustrated macOS desktop. Short captions carry the explanation, so it also works without sound.
+
+## Sequence
+
+| Time | Scene |
+| --- | --- |
+| 0:00 | Too many windows on a MacBook; the camera enters the screen. |
+| 0:05 | Looking for one window among many, then a click on SpaceTabs in the Dock. |
+| 0:09 | Every window takes its place in a zone, one zone switches tabs, and the zones carry the words. |
+| 0:15 | Back to the desk: MacBook, Mac mini, and a second monitor in portrait. |
+| 0:27 | A new window is dragged into B and becomes a tab. |
+| 0:34 | Tabs: switch inside one zone while the others keep their selection, then in every zone. |
+| 0:45 | The same drag moves a window to the vertical monitor. |
+| 0:50 | Focus and the window carousel, across both monitors, and back to the zones. |
+| 0:59 | Resize, search, profiles, shortcuts and restore. |
+| 1:05 | The desk at dusk, open source, and the closing card. |
 
 ## Render locally
 
-Requirements: Python 3 with Pillow, FFmpeg with H.264 support, and the macOS system fonts used by the drawing source. Audio synthesis uses the Python standard library.
+Requirements: macOS with its system fonts, Google Chrome in `/Applications`, Node.js 22 or later, Blender 5.1, and FFmpeg with H.264 and WebP support.
 
 ```sh
-python3 docs/storyboard/render_desktop_video.py
+docs/storyboard/film/render.sh
 ```
 
-Use `--preview-only` to export review frames without encoding.
+The result is `.local/presentation-film/out/SpaceTabs-Presentation.mp4`, a high-quality master of about 36 MB. Add `--assets` to also replace the smaller copies in `docs/assets`. Work files need about 3 GB in the ignored `.local/presentation-film/` directory.
 
-Outputs in the ignored `.local/presentation-desktop/` directory:
+3D frames that already exist are kept, which makes a second run much faster. After changing `desk.py` or anything shown on the 3D screens, delete the affected files in `.local/presentation-film/r3d/f/`.
 
-- `SpaceTabs-Desktop-QHD.mp4`: 2560 × 1440, 30 fps, 70 seconds, H.264 video and stereo AAC audio.
-- `index.html`: local player with chapter buttons and a download link.
-- `manifest.json`: dimensions, timing, monitor reference, audio description, and chapters.
-- `preview-01.png` through `preview-12.png`: lossless QHD review frames.
-- `upbeat-soundtrack.wav`: original 112 BPM plucked melody, bass, and light percussion.
+| Source in [`film`](film) | Purpose |
+| --- | --- |
+| `common.js`, `common.css` | Illustrated apps, icons, zones, wallpaper, and timing helpers. |
+| `ui.html` | Interface up to 0:15, captions for the 3D scene, and monitor pictures. |
+| `ui2.html` | Interface from 0:27 to 1:05. Times, camera positions and captions are the lists at the top of the script. |
+| `end.html` | Closing card. |
+| `desk.py` | Desk, lighting, camera and 3D captions, rendered with Blender's EEVEE. |
+| `music.py` | Original 100 BPM soundtrack and effects, synthesized with NumPy. |
+| `jobs.mjs`, `shoot.mjs` | List the interface frames and capture them with headless Chrome. |
+| `render.sh` | Runs every step and encodes the result. |
 
-The monitor's screen has a true 16:9 aspect ratio. The physical diagonal is a composition reference, not metadata that a video file can encode. Desktop artwork is drawn at 3840 × 2160 before compositing into the QHD video, preserving readable type and window controls.
+## What it does and does not show
 
-`render_concept.py` supplies the approved window treatment and typography. `desktop_art.py` supplies the macOS desktop, independent tab panels, colored zone outlines, app sprites, cursor, and keycaps. `render_desktop_video.py` supplies the action-led sequence, monitor silhouette, encoding, original rhythmic soundtrack, and chapter player.
+The artwork is an explanatory illustration, not a recording or evidence of real macOS Accessibility, focus, or gesture behavior. Rendering does not change running windows, app settings, or Accessibility permissions.
 
-## Demonstration sequence
-
-1. Brand introduction, followed by overlapping windows.
-2. Empty desktop with two zone outlines and independent tab bars.
-3. Two columns changing into A/C on the left, with an animated split handle.
-4. Browser assignment into B using Control + right-drag.
-5. Notes assignment into A, keeping Browser in B.
-6. More apps joining each zone and tabs accumulating.
-7. Browser/Editor tab changes in B, with Notes and Terminal staying selected in A/C.
-8. A visible Command-Tab switcher, an ordinary Finder window, and choosing SpaceTabs to restore the workspace.
-9. Auto-hidden bars with expanded app frames; the current Control + Option + Command tap reveals floating bars without moving those frames again.
-10. Preview moving from B to C: only an outline follows the drag; the app moves after release.
-11. Focus B, next tab in B, and focused-window zoom/restore with visible key combinations.
-12. Branded close over the organized desktop, without a black ending.
-
-The artwork is an explanatory illustration, not a recording or evidence of real macOS Accessibility, focus, or gesture behavior. Rendering does not change running windows, app settings, or Accessibility permissions. No third-party screenshots, music, or video footage are reused.
+No screenshots, third-party music, or video footage are used. App names such as Figma, Excalidraw, Slack, Spotify and Claude only illustrate everyday work; their icons and windows are original simplified drawings. Those names belong to their owners, who have no relationship with SpaceTabs.
 
 ## README media
 
-The README links `docs/assets/spacetabs-presentation.mp4` and displays its looping GIF companion. The QHD MP4 is the quality reference; the GIF is a smaller preview for GitHub. Branding uses `Resources/icon-main-transparent.png`, preserving the original opaque icon separately.
+The README shows `docs/assets/spacetabs-presentation.webp`, a silent looping preview at 800 pixels and 10 fps, and links `docs/assets/spacetabs-presentation.mp4`, the full video with sound. Both stay below 10 MB. Branding uses `Resources/icon-main-transparent.png`.
+
+## Earlier version
+
+The first 70-second presentation followed the [storyboard](README.md). Its renderer remains available as `render_desktop_video.py`, with `render_concept.py` and `desktop_art.py`; it needs Python 3 with Pillow and FFmpeg, and writes to `.local/presentation-desktop/`.

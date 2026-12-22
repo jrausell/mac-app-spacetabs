@@ -6,7 +6,7 @@ The [implementation plan](IMPLEMENTATION_PLAN.md) breaks each milestone into ord
 
 ## Starting point
 
-The [unreleased 0.9.0 source](../CHANGELOG.md) has five templates, independent tabs, adjustable dividers, shortcuts, zoom, search and saved assignments. Experimental workspaces support multiple monitors, portrait rows and explicit transfers between visible workspaces. Workspaces reopen at startup when their desktop is proven; other desktops still need **Open**. See the [monitor guide](MONITORS.md) for what works today.
+The [unreleased 0.9.0 source](../CHANGELOG.md) has five templates, independent tabs, adjustable dividers, shortcuts, zoom, a window carousel across monitors, search and saved assignments. Experimental workspaces support multiple monitors, portrait rows and explicit transfers between visible workspaces. Workspaces reopen at startup when their desktop is proven; other desktops still need **Open**. See the [monitor guide](MONITORS.md) for what works today.
 
 The first reference setup pairs a landscape display with a portrait display. Use Notes and Terminal beside a group of editor and browser windows on the first. Keep Spotify above a separate browser window on the second. Moving one browser window must never move its sibling, even if they show the same page. A single laptop display must work just as well.
 

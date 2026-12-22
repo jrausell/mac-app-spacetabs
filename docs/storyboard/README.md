@@ -1,6 +1,6 @@
 # SpaceTabs presentation storyboard
 
-Original draft: 12 shots, approximately 70 seconds. The SVGs and contact sheet preserve the initial schematic proposal. The current animation restores this demonstration sequence inside a 27-inch macOS monitor, with colored zone borders, dark independent tab panels, native app-window controls, and a branded opening; see [Presentation video](VIDEO.md) for the renderer and review frames.
+Original draft: 12 shots, approximately 70 seconds. The SVGs and contact sheet preserve the initial schematic proposal. The first animation followed this sequence. The current presentation is a new film with its own script; see [Presentation video](VIDEO.md).
 
 - [Open the storyboard](storyboard.html)
 - [Contact sheet (PNG)](storyboard.png)
@@ -87,4 +87,4 @@ The scene labels are editorial captions, not proposed UI text. The assignment sc
 
 Auto-hide is enabled in the hidden-bars scene. Control + Option + Command reveals bars temporarily; it is not a hide/show toggle. The keyboard montage uses the default focus-B, next-tab, and zoom/restore shortcuts. Standard Command-Tab still switches between real apps; selecting SpaceTabs restores the workspace. Keep Settings closed for that demonstration.
 
-The storyboard uses schematic drawings rather than realistic app screenshots. An animated version can now be rendered locally; see [Presentation video](VIDEO.md). No app settings or running windows were changed while preparing these artifacts.
+The storyboard uses schematic drawings rather than realistic app screenshots. For the animated presentation, see [Presentation video](VIDEO.md). No app settings or running windows were changed while preparing these artifacts.
